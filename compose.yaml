@@ -12,6 +12,8 @@ services:
       - path: .env
         required: false
     environment:
+      # From .env (TZ there), else Europe/Berlin: the container's local time, log stamps included.
+      TZ: ${TZ:-Europe/Berlin}
       BACKEND_ADDR: ":8080"
       BACKEND_DATA_DIR: "/data"
       BACKEND_LOG_LEVEL: "${BACKEND_LOG_LEVEL:-info}"
