@@ -7,7 +7,7 @@ Party mode is the product, training a side feature on the same round engine.
 - Docs, specs, code comments English only. TDD. YAML is `.yaml`, container builds `Containerfile`.
 - One branch per change, never commit to `master`.
 - Commit subjects + PR titles: Go style `area: what` (`import: …`, `engine: …`, `party: …`, `train: …`, `api: …`, `ui: …`, `store: …`, `apple: …`, `auth: …`, `docs: …`), gated by ship; release notes list them by area.
-- Fresh clone: `ship hooks` before the first push (check, conform and init install it too); without the pre-push hook a push skips the gate.
+- Fresh clone: `make hooks` before the first push (no Makefile: `go run github.com/trick77/ship@master hooks`; check, conform and init install it too); without the pre-push hook a push skips the gate.
 - Gate: `make check` (`ship check`): conform, lint, tests, floors 75 (Go, UI), patch 75. Raise tests, never a floor.
 - kit first (`github.com/trick77/ship/kit`): env, logging, run, httpx (probes, middleware), spa, sqlitex, migrate,
   auth, ratelimit, secret, sse, fsx, version. Never hand-roll what kit or ship provide; a gap → raise it for kit, no
