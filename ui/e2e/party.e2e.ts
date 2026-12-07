@@ -1,5 +1,6 @@
 // Party mode end to end: the admin's iPad hosts, phones join by the QR's URL and play (D11, D14, D15).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
+import type { RoomState } from "../src/api/types";
 import {
   clip,
   closeDevices,
@@ -191,11 +192,17 @@ test("buzzer: buzz pauses, reveal by two, judging agrees or the room breaks the 
     stage,
     round(await waitPhase(stage, code, "playing")).song.id,
   );
-  const judge = (p: Pad, label: RegExp) =>
-    p.page
-      .getByRole("group", { name: "Judge" })
-      .getByRole("button", { name: label })
-      .click();
+  // judge votes and waits until the server took it
+  const judge = async (p: Pad, label: RegExp) => {
+    const [answer] = await Promise.all([
+      p.page.waitForResponse((r) => r.url().endsWith(`/rooms/${code}/judge`)),
+      p.page
+        .getByRole("group", { name: "Judge" })
+        .getByRole("button", { name: label })
+        .click(),
+    ]);
+    expect(answer.ok()).toBe(true);
+  };
 
   // round 1: Mia buzzes, the stage stops the clip and asks her to say it
   await mia.page.getByRole("button", { name: "BUZZ" }).click();
@@ -229,7 +236,8 @@ test("buzzer: buzz pauses, reveal by two, judging agrees or the room breaks the 
   // buzzer + one other agree on 2
   await judge(mia, /artist \+ title/);
   await judge(luca, /artist \+ title/);
-  s = await waitPhase(stage, code, "result");
+  s = await roomState(stage, code);
+  expect(s.phase).toBe("result"); // at once: the judging window running out would give the same points
   expect(s.round!.result).toMatchObject({
     points: 2,
     winnerId: s.players[0].id,
@@ -252,7 +260,8 @@ test("buzzer: buzz pauses, reveal by two, judging agrees or the room breaks the 
   await expect(stage.getByText("Sarah: 1")).toBeVisible();
   expect((await roomState(stage, code)).phase).toBe("judging");
   await judge(mia, /one of them/);
-  s = await waitPhase(stage, code, "result");
+  s = await roomState(stage, code);
+  expect(s.phase).toBe("result");
   expect(s.round!.result).toMatchObject({
     points: 1,
     winnerId: s.players[1].id,
@@ -264,7 +273,7 @@ test("buzzer: buzz pauses, reveal by two, judging agrees or the room breaks the 
   // round 3: nobody buzzes in 15 s: the reveal, no points
   await stage.getByRole("button", { name: "Next round ›" }).click();
   await waitPhase(stage, code, "playing");
-  s = await waitPhase(stage, code, "result", 20_000);
+  s = await waitPhase(stage, code, "result");
   expect(s.round!.result).toMatchObject({ points: 0, winnerId: null });
   await expect(stage.getByText("Nobody got it")).toBeVisible();
   await expect(sarah.page.getByText("Nobody got it")).toBeVisible();
@@ -281,8 +290,11 @@ test("proxy: a phone whose stream a proxy buffers plays on through long polls", 
   // a TLS-inspecting proxy that buffers: the stream's request never answers, not even its headers
   await page.route(/\/api\/rooms\/[^/]+\/events(\?|$)/, () => {});
   const waits: string[] = [];
+  const sentAt = new Map<Request, number>();
   page.on("request", (r) => {
-    if (r.url().includes("/wait")) waits.push(r.url());
+    if (!r.url().includes("/wait")) return;
+    waits.push(r.url());
+    sentAt.set(r, Date.now());
   });
   await page.goto(join);
   await page.getByLabel("Your name").fill("Mia");
@@ -291,23 +303,32 @@ test("proxy: a phone whose stream a proxy buffers plays on through long polls", 
   await expect(page.getByText("You're in!")).toBeVisible();
   // the stage sees the phone there: its polls are its connection
   const row = stage.locator(".set-row").filter({ hasText: "Mia" });
-  await expect(row.getByText("ready")).toBeVisible({ timeout: 10_000 });
+  await expect(row.getByText("ready")).toBeVisible();
   // the first poll names the stalled stream for the server to end
   expect(waits[0]).toMatch(/\/wait\?cut=[0-9a-f]{32}$/);
 
   await stage.getByRole("button", { name: "Start game · 1 player" }).click();
   const s = await waitPhase(stage, code, "playing");
+  // how long the poll that brings the result was held
+  const held = page
+    .waitForResponse(
+      async (r) =>
+        sentAt.has(r.request()) &&
+        r.ok() &&
+        ((await r.json()) as RoomState).phase === "result",
+    )
+    .then((r) => Date.now() - sentAt.get(r.request())!);
   await page.getByRole("button", { name: LABEL[round(s).right] }).click();
   const done = await waitPhase(stage, code, "result");
   expect(done.round!.result!.winnerId).toBe(done.players[0].id);
   await expect(page.getByText("You got it!")).toBeVisible();
+  // the result answered the poll: one that runs out is held 20 s, longer than a whole round (15 s)
+  expect(await held).toBeLessThan(18_000);
   // a reload probes the stream again and falls back again
   const before = waits.length;
   await page.reload();
   await expect(page.getByText("You got it!")).toBeVisible();
-  await expect
-    .poll(() => waits.length, { timeout: 10_000 })
-    .toBeGreaterThan(before);
+  await expect.poll(() => waits.length).toBeGreaterThan(before);
 });
 
 test("reconnect: a phone reloaded mid-round gets its player back from the server", async ({
@@ -352,12 +373,24 @@ test("end game: the host ends a running round, the stage falls silent, everyone 
   const ask = stage.getByRole("dialog", { name: "End this game?" });
   await expect(ask).toBeVisible();
   await shot(stage, "stage-end-game");
+  // the round still runs: its own end would silence the stage too
+  expect((await roomState(stage, code)).phase).toBe("playing");
   await ask.getByRole("button", { name: "End game" }).click();
   await waitPhase(stage, code, "lobby");
   await expect(
     stage.getByRole("button", { name: "Start game · 2 players" }),
   ).toBeVisible();
   await expect.poll(() => clip(stage)).toBeNull();
+  // stopped early, not played out (a clip's own fade out ends within a second of its end)
+  const stoppedAt = await stage.evaluate(
+    (file) =>
+      (window as unknown as { __media: HTMLMediaElement[] }).__media.find((e) =>
+        e.currentSrc.endsWith(file),
+      )?.currentTime,
+    `/${round(s).song.id}.wav`,
+  );
+  const { from, length } = s.round!.clip;
+  expect(stoppedAt).toBeLessThan(from + length - 1);
   for (const p of pads)
     await expect(p.page.getByText("You're in!")).toBeVisible();
   expect(
