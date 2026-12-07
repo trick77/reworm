@@ -194,11 +194,16 @@ func TestPaced_spacesRequests(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { at = append(at, time.Now()) }))
 	defer srv.Close()
 	c := &http.Client{Transport: &Paced{Throttle: ratelimit.NewThrottle(50*time.Millisecond, time.Second)}}
+	// From before the first send, not its arrival: that may be late and the gaps count from the send.
+	start := time.Now()
 	for range 3 {
 		get(t, c, http.MethodGet, srv.URL)
 	}
-	if len(at) != 3 || at[2].Sub(at[0]) < 90*time.Millisecond {
-		t.Errorf("3 requests within %v, want >= 100ms apart in all", at[len(at)-1].Sub(at[0]))
+	if len(at) != 3 {
+		t.Fatalf("requests = %d, want 3", len(at))
+	}
+	if d := at[2].Sub(start); d < 100*time.Millisecond {
+		t.Errorf("3 requests within %v, want >= 100ms", d)
 	}
 
 	// A caller that gives up while waiting for its turn gets its context's error.

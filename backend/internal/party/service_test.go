@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/trick77/ship/kit/auth"
+	"github.com/trick77/ship/kit/waittest"
 
 	"github.com/trick77/reworm/internal/account"
 	"github.com/trick77/reworm/internal/deck"
@@ -450,11 +451,7 @@ func TestRun_stopsWithTheContext(t *testing.T) {
 	go func() { e.svc.Run(ctx); close(done) }()
 	time.Sleep(3 * tickEvery)
 	cancel()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Run did not stop")
-	}
+	waittest.Done(t, "Run to stop", done)
 	e.svc.Close()
 }
 
@@ -573,25 +570,17 @@ func TestWait_HTTP(t *testing.T) {
 	if got := decodeBody[State](t, rec); rec.Code != http.StatusOK || got.Seq != s.Seq {
 		t.Fatalf("held wait = %d seq %d, want %d", rec.Code, got.Seq, s.Seq)
 	}
-	// A change during the hold answers it.
-	e.svc.pollHold = time.Minute
-	done := make(chan *httptest.ResponseRecorder)
+	// A change during the hold answers it: the hold is past the hang guard, so running it out fails.
+	e.svc.pollHold = 2 * waittest.HangGuard
+	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() { done <- pad.do(http.MethodGet, fmt.Sprintf("/api/rooms/%s/wait?after=%d", code, s.Seq), nil) }()
 	room, _ := e.svc.room(code)
-	for {
-		room.mu.Lock()
-		n := len(room.polled)
-		room.mu.Unlock()
-		if n > 0 {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	time.Sleep(10 * time.Millisecond) // the poll subscribes under the same lock it marked itself in
+	// the subscription, not room.polled: the earlier polls left their mark there
+	waittest.For(t, "the poll to be held", func() bool { return room.hub.Len() > 0 })
 	if rec := e.browser().do(http.MethodPost, "/api/rooms/"+code+"/join", joinRequest{Name: "Mia", Avatar: "mic"}); rec.Code != http.StatusOK {
 		t.Fatalf("join = %d %s", rec.Code, rec.Body)
 	}
-	if got := decodeBody[State](t, <-done); got.Seq <= s.Seq || len(got.Players) != 1 {
+	if got := decodeBody[State](t, waittest.Recv(t, "the held poll's answer", done)); got.Seq <= s.Seq || len(got.Players) != 1 {
 		t.Errorf("woken = seq %d players %+v", got.Seq, got.Players)
 	}
 	if rec := pad.do(http.MethodGet, "/api/rooms/ZZZZ/wait", nil); rec.Code != http.StatusNotFound {

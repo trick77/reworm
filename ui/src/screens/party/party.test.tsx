@@ -806,6 +806,8 @@ describe("party: buzzer mode", () => {
     const luca = world.addPlayer("K7Q4", "Luca", "guitar");
     fireEvent.click(await enabled(s, /Start game/));
     expect(await s.findByText("Know it? Buzz!")).toBeInTheDocument();
+    const silent = () => audio.audios.every((a) => a.paused || a.muted);
+    await waitFor(() => expect(silent()).toBe(false));
 
     fireEvent.click(await p.findByRole("button", { name: "BUZZ" }));
     expect(await p.findByText("Say artist + title!")).toBeInTheDocument();
@@ -813,8 +815,7 @@ describe("party: buzzer mode", () => {
       await s.findByText("Mia buzzed — say artist + title!"),
     ).toBeInTheDocument();
     // the clip fades out on the buzz
-    await act(() => new Promise((r) => setTimeout(r, 900)));
-    expect(audio.audios.every((a) => a.paused || a.muted)).toBe(true);
+    await waitFor(() => expect(silent()).toBe(true));
 
     fireEvent.click(p.getByRole("button", { name: "Reveal the song" }));
     expect(

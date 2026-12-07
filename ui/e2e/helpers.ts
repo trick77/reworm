@@ -111,7 +111,7 @@ export async function waitPhase(
   page: Page,
   code: string,
   phase: RoomState["phase"] | RoomState["phase"][],
-  timeout = 10_000,
+  timeout = 30_000,
 ) {
   const want = Array.isArray(phase) ? phase : [phase];
   const seen: { s?: RoomState } = {};

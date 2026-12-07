@@ -9,11 +9,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/trick77/ship/kit/httpx"
 	"github.com/trick77/ship/kit/sse"
 	"github.com/trick77/ship/kit/version"
+	"github.com/trick77/ship/kit/waittest"
 )
 
 var static = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("SPA")) })
@@ -119,9 +119,7 @@ func (streamRoutes) Mount(mux *http.ServeMux) {
 func TestStreamsFlushThroughTheChain(t *testing.T) {
 	srv := httptest.NewServer(New(Options{Static: static, API: []Routes{streamRoutes{}}}))
 	defer srv.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/stream", nil)
+	req, _ := http.NewRequestWithContext(waittest.Context(t), http.MethodGet, srv.URL+"/api/stream", nil)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

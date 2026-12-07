@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/trick77/ship/kit/waittest"
+
 	"github.com/trick77/reworm/internal/preview"
 	"github.com/trick77/reworm/internal/server"
 	"github.com/trick77/reworm/internal/store"
@@ -318,12 +320,12 @@ func TestMain_servesUntilCancelled(t *testing.T) {
 	// failure ends Main at once with 1: that attempt is retried on another port, never mistaken for a pass.
 	for attempt := range 5 {
 		vars := lookup(map[string]string{"BACKEND_ADDR": freeAddr(t), "BACKEND_DATA_DIR": dataDir})
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan int, 1)
 		go func() { done <- Main(ctx, nil, vars) }()
-		if !healthy(vars, done) {
+		if !healthy(t, vars, done) {
 			cancel()
-			t.Logf("attempt %d: server did not come up, retrying", attempt)
+			t.Logf("attempt %d: Main exited, retrying", attempt)
 			continue
 		}
 		cancel()
@@ -332,7 +334,7 @@ func TestMain_servesUntilCancelled(t *testing.T) {
 			if code != 0 {
 				t.Errorf("exit after shutdown = %d, want 0", code)
 			}
-		case <-time.After(15 * time.Second):
+		case <-time.After(waittest.HangGuard):
 			t.Fatal("server did not stop")
 		}
 		return
@@ -340,9 +342,10 @@ func TestMain_servesUntilCancelled(t *testing.T) {
 	t.Fatal("server never became healthy")
 }
 
-// healthy polls the container probe until it passes (true) or Main exits or 10 s pass (false).
-func healthy(vars func(string) string, done <-chan int) bool {
-	deadline := time.Now().Add(10 * time.Second)
+// healthy polls the container probe until it passes (true) or Main exits (false); neither fails the test.
+func healthy(t *testing.T, vars func(string) string, done <-chan int) bool {
+	t.Helper()
+	deadline := time.Now().Add(waittest.HangGuard)
 	for Main(context.Background(), []string{"healthcheck"}, vars) != 0 {
 		select {
 		case <-done:
@@ -350,7 +353,7 @@ func healthy(vars func(string) string, done <-chan int) bool {
 		default:
 		}
 		if time.Now().After(deadline) {
-			return false
+			t.Fatalf("server neither healthy nor gone within %s", waittest.HangGuard)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

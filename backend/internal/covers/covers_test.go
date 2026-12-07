@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/trick77/ship/kit/waittest"
+
 	"github.com/trick77/reworm/internal/deck"
 )
 
@@ -213,9 +215,7 @@ func TestCover_oneFetchAtATimeAndFailuresRemembered(t *testing.T) {
 	for i := range codes {
 		wg.Go(func() { codes[i] = get(h, "dq").Code })
 	}
-	for hits.Load() == 0 {
-		time.Sleep(time.Millisecond)
-	}
+	waittest.For(t, "the upstream fetch", func() bool { return hits.Load() > 0 })
 	time.Sleep(20 * time.Millisecond) // let the others join the flight
 	close(release)
 	wg.Wait()

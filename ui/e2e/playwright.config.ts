@@ -2,6 +2,11 @@
 // run (global-setup.ts), one worker: every device shares the client address the server rate-limits on.
 import { defineConfig } from "@playwright/test";
 
+// Most assertions wait for a change the server pushes to a screen. Lost, it still turns up by itself: a long poll
+// runs out after 20 s (party/service.go PollHold), a silent stream reconnects after 25 s (client.ts WATCHDOG_MS).
+// Below both, or a broken push passes.
+const PUSH_TIMEOUT = 15_000;
+
 export default defineConfig({
   testDir: ".",
   testMatch: /.*\.e2e\.ts$/,
@@ -12,7 +17,7 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   timeout: 180_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: PUSH_TIMEOUT },
   reporter: [["list"]],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
