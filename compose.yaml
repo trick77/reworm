@@ -44,6 +44,8 @@ services:
       # redirects its `web` entrypoint to `websecure` for every host, so no http router here.
       traefik.http.routers.reworm.tls: "true"
       traefik.http.services.reworm.loadbalancer.server.port: "8080"
+      com.centurylinklabs.watchtower.enable: "false"
+      ship.deploy: "true"
 
 networks:
   traefik:
