@@ -12,6 +12,8 @@ function card() {
   return screen.getByTestId("yearcard");
 }
 
+// pointerId 1 is the mouse, the only pointer jsdom takes as active: setPointerCapture throws for any other,
+// the default 0 included.
 function swipe(dx: number, dy: number, steps = true) {
   fireEvent.pointerDown(card(), { clientX: 200, clientY: 300, pointerId: 1 });
   if (steps)
@@ -61,15 +63,15 @@ describe("YearCard", () => {
 
   it("tints and labels the card while dragging", () => {
     render(<YearCard year={1983} onAnswer={() => {}} />);
-    fireEvent.pointerDown(card(), { clientX: 200, clientY: 300 });
-    fireEvent.pointerMove(card(), { clientX: 120, clientY: 300 });
+    fireEvent.pointerDown(card(), { clientX: 200, clientY: 300, pointerId: 1 });
+    fireEvent.pointerMove(card(), { clientX: 120, clientY: 300, pointerId: 1 });
     expect(card()).toHaveClass("drag");
     expect(screen.getByText("← EARLIER")).toBeInTheDocument();
-    fireEvent.pointerMove(card(), { clientX: 200, clientY: 180 });
+    fireEvent.pointerMove(card(), { clientX: 200, clientY: 180, pointerId: 1 });
     expect(screen.getByText("↑ SPOT ON")).toBeInTheDocument();
-    fireEvent.pointerMove(card(), { clientX: 300, clientY: 300 });
+    fireEvent.pointerMove(card(), { clientX: 300, clientY: 300, pointerId: 1 });
     expect(screen.getByText("LATER →")).toBeInTheDocument();
-    fireEvent.pointerCancel(card());
+    fireEvent.pointerCancel(card(), { pointerId: 1 });
     expect(card()).not.toHaveClass("drag");
   });
 
