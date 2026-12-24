@@ -1,8 +1,10 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"maps"
 	"net"
@@ -11,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -327,6 +330,26 @@ func TestMain_runErrorExitsOne(t *testing.T) {
 	}
 	if code := Main(context.Background(), nil, lookup(map[string]string{"BACKEND_DATA_DIR": file})); code != 1 {
 		t.Errorf("exit = %d, want 1", code)
+	}
+}
+
+func TestRun_takenPortLogsNoStarted(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	// Dev mode: no dataset upsert, no Apple Music.
+	err = Run(t.Context(), Config{Addr: ln.Addr().String(), DataDir: t.TempDir(), Dev: true})
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		t.Fatalf("Run = %v, want address already in use", err)
+	}
+	if strings.Contains(buf.String(), "msg=started") {
+		t.Errorf("a taken port logged started:\n%s", buf.String())
 	}
 }
 
