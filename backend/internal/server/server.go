@@ -4,6 +4,8 @@ package server
 import (
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strings"
 
 	"github.com/trick77/ship/kit/httpx"
 	"github.com/trick77/ship/kit/version"
@@ -50,11 +52,25 @@ func New(o Options) http.Handler {
 	// Access log outermost, so a panic's line and its 500 carry the request id; the security headers outside
 	// Recover, so the 500 keeps them.
 	return httpx.Chain(root,
-		httpx.AccessLog(nil, httpx.AccessLogOptions{ClientIP: ClientIP(o.TrustedProxies), RoutineLevel: slog.LevelInfo}),
+		httpx.AccessLog(nil, httpx.AccessLogOptions{ClientIP: ClientIP(o.TrustedProxies), RoutineLevel: slog.LevelInfo,
+			Path: logPath}),
 		httpx.SecurityHeaders(csp),
-		httpx.Recover(nil),
+		httpx.RecoverWith(nil, httpx.RecoverOptions{Path: logPath}),
 		httpx.CrossOrigin,
 	)
+}
+
+// secretPath finds what follows a setup or pair segment: the one-time token or pairing code of a link. At any depth
+// (PUBLIC_PATH, /api, a link opened without its prefix) and in any case, as the UI's router matches.
+var secretPath = regexp.MustCompile(`(?is)(/(?:setup|pair)/+)[^/].*`)
+
+// logPath is the request path as the log may show it: whoever reads the log must not be able to pair a device.
+func logPath(r *http.Request) string {
+	p := r.URL.Path
+	if strings.HasSuffix(p, "/api/pair/claim") {
+		return p // a route, its code is in the body
+	}
+	return secretPath.ReplaceAllString(p, "${1}***")
 }
 
 // csp is kit's default plus the clips: the player streams Apple's previews straight from Apple's audio host, and its
