@@ -95,10 +95,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// Open room streams never go idle: shutdown ends them instead of waiting out its timeout.
 	srv.RegisterOnShutdown(api.party.Close)
 	go api.party.Run(ctx)
-	// Called once the listener is bound: a taken port logs no "started".
-	srv.BaseContext = func(net.Listener) context.Context {
+	return httpx.ServeReady(ctx, srv, shutdownTimeout, func(net.Addr) {
 		slog.Info("started", "addr", cfg.Addr, "public_fqdn", cfg.PublicFQDN, "public_path", cfg.PublicPath)
-		return context.Background()
-	}
-	return httpx.Serve(ctx, srv, shutdownTimeout)
+	})
 }
