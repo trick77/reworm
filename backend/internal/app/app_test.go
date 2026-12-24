@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -216,8 +218,29 @@ VALUES ('mbid-1', 'A', 'B', 1999, 'card')`); err != nil {
 }
 
 func TestMain_badLogLevelFailsBoot(t *testing.T) {
+	stderr, prev := os.Stderr, slog.Default()
+	defer func() { os.Stderr = stderr; slog.SetDefault(prev) }()
+	name := filepath.Join(t.TempDir(), "stderr")
+	f, err := os.Create(name) //nolint:gosec // the test's own directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	os.Stderr = f
 	if code := Main(context.Background(), nil, lookup(map[string]string{"BACKEND_LOG_LEVEL": "loud"})); code != 1 {
 		t.Errorf("exit = %d, want 1", code)
+	}
+	b, err := os.ReadFile(name) //nolint:gosec // the test's own directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The collector reads this line too: one JSON object, though the configured level never applied.
+	var line map[string]any
+	if err := json.Unmarshal(b, &line); err != nil {
+		t.Fatalf("log %q: %v", b, err)
+	}
+	if msg, _ := line["error.message"].(string); line["service.name"] != "reworm" || !strings.Contains(msg, "BACKEND_LOG_LEVEL") {
+		t.Errorf("log line = %v", line)
 	}
 }
 

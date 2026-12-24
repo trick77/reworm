@@ -375,7 +375,7 @@ func (r *Room) publish() {
 	r.unsent = false
 	b, err := json.Marshal(r.state())
 	if err != nil {
-		slog.Error("room state", logging.Err(err)) // plain structs; a programmer error
+		slog.Error("room state not encoded", logging.Err(err)) // plain structs; a programmer error
 		return
 	}
 	r.hub.PublishLatest(string(b))

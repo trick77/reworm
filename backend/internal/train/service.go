@@ -589,7 +589,7 @@ FROM train_progress p JOIN songs s ON s.id = p.song_id WHERE p.profile_id = ? GR
 		}
 	}
 	if err := rows.Err(); err != nil {
-		slog.WarnContext(ctx, "decade stats", logging.Err(err))
+		slog.WarnContext(ctx, "decade stats not read", logging.Err(err))
 		return out, err
 	}
 	return out, nil

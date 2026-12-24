@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/trick77/ship/kit/logging"
+
 	"github.com/trick77/reworm/internal/dataset"
 	"github.com/trick77/reworm/internal/song"
 	"github.com/trick77/reworm/internal/store"
@@ -17,7 +19,7 @@ import (
 func loadDataset(ctx context.Context, db *sql.DB, songs func() ([]song.Song, error)) error {
 	list, err := songs()
 	if errors.Is(err, dataset.ErrMissing) {
-		slog.Warn("no song dataset in this build, songs table left as it is", "hint", err.Error())
+		slog.Warn("no song dataset in this build, songs table left as it is", logging.Err(err))
 		return nil
 	}
 	if err != nil {

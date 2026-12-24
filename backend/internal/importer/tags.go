@@ -43,7 +43,7 @@ func (p *Pipeline) tagAll(ctx context.Context, rs []resolved, skip func(id strin
 				mu.Lock()
 				done++
 				if done%250 == 0 || done == len(rs) {
-					p.log().Info("Last.fm progress", "done", done, "of", len(rs))
+					p.log().Info("Last.fm progress", "done", done, "total", len(rs))
 				}
 				mu.Unlock()
 			}

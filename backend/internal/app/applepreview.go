@@ -158,7 +158,7 @@ func (g *guardedPreviews) PreviewURL(ctx context.Context, s deck.Song) (string, 
 		g.mu.Lock()
 		g.openUntil = g.now().Add(wait)
 		g.mu.Unlock()
-		slog.Warn("apple music rate limited the previews; no lookups until it is over", "for", wait.String())
+		slog.Warn("apple music rate limited the previews; no lookups until it is over", "wait", wait)
 		return "", fmt.Errorf("%w: %w", errPreviewsUnavailable, err)
 	}
 	return u, err

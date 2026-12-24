@@ -164,8 +164,8 @@ async function launch(
     readline.createInterface({ input: out }).on("line", (line) => {
       log.write(line + "\n");
       seen.tail = [...seen.tail.slice(-19), line];
-      // the first device's one-time link, as the log prints it: url=/reworm/setup/<token> (absolute, prefixed)
-      const m = /url=(\S*\/setup\/[A-Za-z0-9_-]+)/.exec(line);
+      // the first device's one-time link, as the JSON log prints it: "url":"/reworm/setup/<token>" (absolute, prefixed)
+      const m = /"url":"([^"]*\/setup\/[A-Za-z0-9_-]+)"/.exec(line);
       if (m) seen.setup = m[1];
     });
   }

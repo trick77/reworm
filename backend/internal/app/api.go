@@ -28,7 +28,7 @@ var previewSource = func(cfg Config) (preview.Source, server.Routes, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		slog.Warn("DEV: clips come from a local directory, not Apple Music; their URLs name the song",
+		slog.Warn("dev mode: clips come from a local directory, not Apple Music; their URLs name the song",
 			"dir", cfg.DevPreviews, "route", dev.PreviewPath)
 		return p, p, nil
 	}
@@ -75,7 +75,7 @@ func newAPI(ctx context.Context, cfg Config, db *sql.DB) (apiParts, error) {
 	if token != "" {
 		// A person opens this one from the log: the path as the browser needs it, prefix included.
 		setupURL = cmp.Or(publicURL, cfg.PublicPath) + "/setup/" + token
-		slog.Warn("no profile yet: pair the first device with the one-time setup link", "url", setupURL, "token", token)
+		slog.Warn("no profile yet: pair the first device with the one-time setup link", "url", setupURL)
 	}
 	songs := deck.New(db)
 	if err := devSongs(ctx, cfg, db); err != nil {
@@ -129,6 +129,6 @@ func devSongs(ctx context.Context, cfg Config, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	slog.Warn("DEV: fixture songs are the song list", "file", cfg.DevSongs, "songs", n)
+	slog.Warn("dev mode: fixture songs are the song list", "file", cfg.DevSongs, "songs", n)
 	return nil
 }
