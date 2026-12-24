@@ -2,9 +2,11 @@ package server
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -151,6 +153,55 @@ func TestBasePath(t *testing.T) {
 	}
 	if rec := get(h, "/reworm/room/K7Q4"); rec.Header().Get("Content-Security-Policy") == "" {
 		t.Error("prefixed routes lost the security headers")
+	}
+}
+
+func TestLogPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"/setup/s3cret":            "/setup/***",
+		"/pair/H4K9QZ":             "/pair/***",
+		"/reworm/setup/s3cret":     "/reworm/setup/***",
+		"/reworm/pair/H4K9QZ/":     "/reworm/pair/***",
+		"/reworm/api/setup/s3cret": "/reworm/api/setup/***",
+		"/api/pair/H4K9QZ":         "/api/pair/***",
+		"/Setup//s3cret/x":         "/Setup//***",
+		"/setup%2Fs3cret":          "/setup/***",
+		"/pair/a%0As3cret":         "/pair/***",
+		// nothing secret in these
+		"/reworm/api/pair/claim": "/reworm/api/pair/claim",
+		"/api/setup":             "/api/setup",
+		"/pair/":                 "/pair/",
+		"/room/K7Q4":             "/room/K7Q4",
+		"/repair/x":              "/repair/x",
+	} {
+		if got := logPath(httptest.NewRequest(http.MethodGet, in, nil)); got != want {
+			t.Errorf("logPath(%s) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A one-time link opened in the browser leaves no token in the log: not in the access line, not in a panic's.
+func TestLinkSecretsNotLogged(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	broken := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("broken") })
+	for _, base := range []string{"", "/reworm"} {
+		for _, link := range []string{"/setup/", "/pair/"} {
+			for h, lines := range map[*Options]int{{Static: static, Base: base}: 1, {Static: broken, Base: base}: 2} {
+				buf.Reset()
+				req := httptest.NewRequest(http.MethodGet, base+link+"S3CRET?token=S3CRET", nil)
+				req.Header.Set("Referer", "https://games.example"+base+link+"S3CRET")
+				New(*h).ServeHTTP(httptest.NewRecorder(), req)
+				if got := strings.Count(buf.String(), "path="+base+link+"***"); got != lines {
+					t.Errorf("%s%s: %d masked lines, want %d:\n%s", base, link, got, lines, buf.String())
+				}
+				if strings.Contains(buf.String(), "S3CRET") {
+					t.Errorf("%s%s: the secret is in the log:\n%s", base, link, buf.String())
+				}
+			}
+		}
 	}
 }
 
