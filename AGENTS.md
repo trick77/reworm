@@ -4,14 +4,12 @@ Self-hosted music party game: Go backend + embedded React SPA. UI spec: `docs/mo
 Party mode is the product, training a side feature on the same round engine.
 
 ## Working conventions
-- Docs, specs, code comments English only. TDD. YAML is `.yaml`, container builds `Containerfile`.
-- One branch per change, never commit to `master`.
+- TDD.
 - Commit subjects + PR titles: Go style `area: what` (`import: …`, `engine: …`, `party: …`, `train: …`, `api: …`, `ui: …`, `store: …`, `apple: …`, `auth: …`, `docs: …`), gated by ship; release notes list them by area.
 - Fresh clone: `make hooks` before the first push (no Makefile: `go run github.com/trick77/ship@master hooks`; check, conform and init install it too); without the pre-push hook a push skips the gate.
-- Gate: `make check` (`ship check`): conform, lint, tests, floors 75 (Go, UI), patch 75. Raise tests, never a floor.
-- kit first (`github.com/trick77/ship/kit`): env, logging, run, httpx (probes, middleware), spa, sqlitex, migrate,
-  auth, ratelimit, secret, sse, fsx, version. Never hand-roll what kit or ship provide; a gap → raise it for kit, no
-  local copy. Lint config is ship's.
+- Gate: `make check`. Raise tests, never a floor.
+- kit first (`github.com/trick77/ship/kit`): never hand-roll what kit or ship provide; a gap → raise it for kit, no
+  local copy.
 
 ## Config and secrets
 - Env prefix is `BACKEND_`, never `REWORM_` (as loom): `BACKEND_ADDR` (`:8080`), `BACKEND_DATA_DIR`
@@ -29,13 +27,9 @@ Party mode is the product, training a side feature on the same round engine.
 - Dev mode (`BACKEND_DEV=1` + `BACKEND_DEV_PREVIEWS`/`_SONGS`, e2e): clip URLs name the song and every non-fixture
   song is deactivated, so it refuses `PUBLIC_FQDN`, a non-loopback `BACKEND_ADDR` and (read-only, before any
   write) a data dir with any id not `fixture-*`. A boot-time dataset upsert must skip in dev mode.
-- Container runs as uid/gid 65532 (distroless nonroot), never 1000: 1000 is the host's first real user.
 
 ## Database
-- Read `docs/schema.md` first: every table, FK, index, check and the `model.go` type per table. `TestSchemaDoc`
-  (kit/schemadoc golden) fails on drift in the migrated schema, `model.go` type lines (`Table:`, first doc
-  paragraph) and fields of `Table: -` types. Fields of table-bound types are not in the doc: unchecked, nothing ties
-  a field to a column. Regenerate in `backend/` (header names the command).
+- Read `docs/schema.md` first (regen: its header). Nothing checks a `model.go` field against a column.
 
 ## Song data
 - Year = the song's INITIAL release year, never a re-release, remaster or compilation date. No trustworthy year
