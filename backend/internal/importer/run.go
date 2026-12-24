@@ -233,7 +233,7 @@ func runSongs(ctx context.Context, lookup func(string) string, dataDir string, w
 	for y := range chartStats {
 		p.ChartFrom = min(p.ChartFrom, y)
 	}
-	log.Info("resolving songs", "sets", len(sets), "chart rows", len(chartRows), "songs", len(entries), "offline", offline)
+	log.Info("resolving songs", "sets", len(sets), "chart_rows", len(chartRows), "songs", len(entries), "offline", offline)
 	rs, err := p.resolveAll(ctx, entries)
 	if err != nil {
 		return err

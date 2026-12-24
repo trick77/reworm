@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"time"
@@ -31,10 +32,14 @@ func Main(ctx context.Context, args []string, lookup func(string) string) int {
 	if len(args) > 0 && args[0] == "healthcheck" {
 		return httpx.Healthcheck(httpx.LocalURL(cfg.Addr, "/healthz"))
 	}
-	// A bad BACKEND_LOG_LEVEL fails boot instead of logging at info.
-	if _, err := logging.Setup(logging.Options{Level: cfg.LogLevel, LevelVar: "BACKEND_LOG_LEVEL"}); err != nil {
-		slog.Error("fatal", logging.Err(err))
-		return 1
+	// The default level first, so the line about a bad BACKEND_LOG_LEVEL has the log's format too. A bad level fails
+	// boot instead of logging at info.
+	for _, level := range []string{"", cfg.LogLevel} {
+		if _, err := logging.Setup(logging.Options{Level: level, LevelVar: "BACKEND_LOG_LEVEL",
+			Format: logging.ECS, Service: "reworm"}); err != nil {
+			slog.Error("fatal", logging.Err(err))
+			return 1
+		}
 	}
 	// First, so the running build is identifiable even when startup fails.
 	slog.Info("starting reworm", "version", version.String())
@@ -46,6 +51,7 @@ func Main(ctx context.Context, args []string, lookup func(string) string) int {
 		slog.Error("fatal", logging.Err(err))
 		return 1
 	}
+	slog.Info("stopped")
 	return 0
 }
 
@@ -89,6 +95,10 @@ func Run(ctx context.Context, cfg Config) error {
 	// Open room streams never go idle: shutdown ends them instead of waiting out its timeout.
 	srv.RegisterOnShutdown(api.party.Close)
 	go api.party.Run(ctx)
-	slog.Info("listening", "addr", cfg.Addr, "public_fqdn", cfg.PublicFQDN, "public_path", cfg.PublicPath)
+	// Called once the listener is bound: a taken port logs no "started".
+	srv.BaseContext = func(net.Listener) context.Context {
+		slog.Info("started", "addr", cfg.Addr, "public_fqdn", cfg.PublicFQDN, "public_path", cfg.PublicPath)
+		return context.Background()
+	}
 	return httpx.Serve(ctx, srv, shutdownTimeout)
 }
