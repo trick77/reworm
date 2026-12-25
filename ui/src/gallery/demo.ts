@@ -1,12 +1,10 @@
-// Demo data for the gallery: the mock's party state (D11 rules) and real Apple previews for a hand test of
-// the audio engines.
+// Demo data for the gallery: the mock's players and real Apple previews for a hand test of the audio engines.
 import type { Player } from "../components/Players";
 
 export type DemoSong = {
   title: string;
   artist: string;
   album: string;
-  year: number;
   preview: string;
   art: string;
 };
@@ -19,7 +17,6 @@ export const SONGS: DemoSong[] = [
     title: "Like a Prayer",
     artist: "Madonna",
     album: "Like a Prayer",
-    year: 1989,
     preview:
       AUDIO +
       "AudioPreview211/v4/0b/23/82/0b238289-52e2-2107-5531-181836267ed2/mzaf_17722571351632165824.plus.aac.ep.m4a",
@@ -31,7 +28,6 @@ export const SONGS: DemoSong[] = [
     title: "Dancing Queen",
     artist: "ABBA",
     album: "ABBA Gold",
-    year: 1976,
     preview:
       AUDIO +
       "AudioPreview211/v4/9a/c1/a4/9ac1a457-6b2d-91f2-a74a-5e2ee7241d69/mzaf_13444108823547583965.plus.aac.ep.m4a",
@@ -43,7 +39,6 @@ export const SONGS: DemoSong[] = [
     title: "Superstition",
     artist: "Stevie Wonder",
     album: "Talking Book",
-    year: 1972,
     preview:
       AUDIO +
       "AudioPreview211/v4/59/4b/88/594b880c-4744-0510-775c-73d8b06567e8/mzaf_14770892373808610282.plus.aac.ep.m4a",
@@ -55,7 +50,6 @@ export const SONGS: DemoSong[] = [
     title: "Bohemian Rhapsody",
     artist: "Queen",
     album: "A Night at the Opera (2011 Remaster)",
-    year: 1975,
     preview:
       AUDIO +
       "AudioPreview221/v4/44/10/de/4410de9b-4b10-c763-baf8-c4911c032248/mzaf_2164995177730538281.plus.aac.ep.m4a",
@@ -64,19 +58,6 @@ export const SONGS: DemoSong[] = [
       "Music221/v4/62/2e/97/622e97c4-d620-2ae1-2a47-a32e16a01492/602567988847.jpg/300x300bb.jpg",
   },
 ];
-
-// The party round from the mock: round 7, first to 10, shown 1983, Like a Prayer (1989); Sarah takes it.
-export const PARTY = {
-  room: "K7Q4",
-  round: 7,
-  toWin: 10,
-  shown: 1983,
-  song: SONGS[0],
-  winner: "Sarah",
-  winTime: "3.4",
-  gain: 1,
-  me: "Mia",
-};
 
 export const PLAYERS: Player[] = [
   { name: "Jan", avatar: "vinyl", score: 6 },

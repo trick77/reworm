@@ -22,32 +22,18 @@ afterEach(() => {
 });
 
 describe("Gallery", () => {
-  it("renders every component section and the party screens", () => {
+  it("renders the component sections", () => {
     render(<Gallery />);
     for (const t of [
       "Buttons",
       "Avatars · 12",
       "Year card · answers",
       "Reveal · bullseye",
-      "Party stage (iPad / laptop / TV)",
-      "Party pad (phone)",
     ])
       expect(screen.getByText(t)).toBeInTheDocument();
-    for (const c of [
-      "Stage · round live",
-      "Stage · round result",
-      "Stage · game over",
-      "Pad · round live",
-      "Pad · locked out",
-      "Pad · you got it",
-      "Pad · someone was faster",
-    ])
-      expect(screen.getByText(c)).toBeInTheDocument();
-    expect(screen.getByText("Mia wins!")).toBeInTheDocument();
-    expect(screen.getByText("Sarah was faster")).toBeInTheDocument();
   });
 
-  it("drives the demos: tabs, chips, avatar, answers, timers", () => {
+  it("drives the demos: tabs, chips, avatar, answers", () => {
     render(<Gallery />);
     fireEvent.click(screen.getByRole("button", { name: "Train" }));
     expect(screen.getByRole("button", { name: "Train" })).toHaveAttribute(
@@ -69,25 +55,6 @@ describe("Gallery", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     act(() => vi.advanceTimersByTime(300));
     expect(screen.getByText("Answered: later")).toBeInTheDocument();
-    const timers = within(
-      screen.getByRole("button", { name: "Restart" }).closest(".card")!,
-    );
-    fireEvent.click(timers.getByRole("button", { name: "Pause" }));
-    expect(timers.getAllByRole("timer")[0]).toHaveClass("paused");
-    fireEvent.click(timers.getByRole("button", { name: "Resume" }));
-    fireEvent.click(timers.getByRole("button", { name: "Restart" }));
-    expect(timers.getAllByRole("timer")[0]).toHaveTextContent("15");
-  });
-
-  it("opens the stage full screen, scaled, and closes it", () => {
-    const { container } = render(<Gallery />);
-    fireEvent.click(screen.getByRole("button", { name: /Stage full screen/ }));
-    expect(container.querySelector(".stage-fit .stage-box")).not.toBeNull();
-    expect(screen.queryByText("Buttons")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Close full-screen stage" }),
-    );
-    expect(screen.getByText("Buttons")).toBeInTheDocument();
   });
 
   it("plays a preview, pauses, switches engine", async () => {

@@ -1,12 +1,12 @@
-// Dev-only component gallery (/gallery on the dev server): every component in its states, the party
-// screens composed from them, and a hand test of both audio engines with real previews.
+// Dev-only component gallery (/gallery on the dev server): the components in their states and a hand test of both
+// audio engines with real previews. Whole screens: the dev server's ?fake=1.
 import { useState, type ReactNode } from "react";
 import { usePlayer } from "../audio/usePlayer";
 import { saveEngine, type Engine } from "../audio/player";
 import { AVATARS, avatarInfo } from "../avatars";
 import type { Choice } from "../components/AnswerPad";
 import { AnswerPad } from "../components/AnswerPad";
-import { AppShell, StageScale, type Tab } from "../components/AppShell";
+import { AppShell, type Tab } from "../components/AppShell";
 import { Avatar, AvatarPicker } from "../components/Avatar";
 import { AWARD_TIERS, AwardBadge } from "../components/AwardBadge";
 import {
@@ -17,7 +17,6 @@ import {
   Pill,
   Segmented,
 } from "../components/Controls";
-import { CountdownRing, TimerBar } from "../components/Countdown";
 import { Cover, SongHead } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PlayerStrip, Podium, Standings } from "../components/Players";
@@ -27,15 +26,6 @@ import { ClipTime, Waveform } from "../components/Waveform";
 import { YearCard } from "../components/YearCard";
 import { WormLogo } from "../WormLogo";
 import { PLAYERS, SONGS } from "./demo";
-import {
-  PadLive,
-  PadOut,
-  PadResult,
-  StageLive,
-  StageOver,
-  StageResult,
-} from "./PartyScreens";
-import { TrainPlay, TrainReveal } from "./TrainingScreens";
 import "./gallery.css";
 
 const CLIP = 20;
@@ -46,23 +36,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <div className="label">{title}</div>
       {children}
     </section>
-  );
-}
-
-function Frame({
-  kind,
-  caption,
-  children,
-}: {
-  kind: "stage" | "portrait" | "pad";
-  caption: string;
-  children: ReactNode;
-}) {
-  return (
-    <figure className={`g-fig ${kind}`}>
-      <div className={`g-frame ${kind}`}>{children}</div>
-      <figcaption>{caption}</figcaption>
-    </figure>
   );
 }
 
@@ -155,43 +128,6 @@ function TrainingDemo() {
   );
 }
 
-function TimerDemo() {
-  const [run, setRun] = useState(0);
-  const [paused, setPaused] = useState(false);
-  return (
-    <Card>
-      <div className="row" style={{ gap: 22 }}>
-        <CountdownRing
-          key={`r${run}`}
-          seconds={15}
-          size={104}
-          paused={paused}
-        />
-        <CountdownRing key={`s${run}`} seconds={15} size={64} paused={paused} />
-        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <Button
-            small
-            variant="ghost"
-            icon="replay"
-            onClick={() => setRun((n) => n + 1)}
-          >
-            Restart
-          </Button>
-          <Button
-            small
-            variant="ghost"
-            icon={paused ? "play" : "pause"}
-            onClick={() => setPaused((v) => !v)}
-          >
-            {paused ? "Resume" : "Pause"}
-          </Button>
-        </div>
-      </div>
-      <TimerBar key={`b${run}`} seconds={15} paused={paused} />
-    </Card>
-  );
-}
-
 export default function Gallery() {
   const [tab, setTab] = useState<Tab>("home");
   const [seg, setSeg] = useState("medium");
@@ -200,25 +136,6 @@ export default function Gallery() {
   const toggle = (c: string) =>
     setChips((cs) => (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]));
   const s = SONGS[1];
-  const [fullStage, setFullStage] = useState(false);
-
-  // the stage as a TV shows it: the 1180×820 design box scaled to the window
-  if (fullStage) {
-    return (
-      <>
-        <StageScale>
-          <StageLive />
-        </StageScale>
-        <div className="g-close">
-          <IconButton
-            icon="x"
-            label="Close full-screen stage"
-            onClick={() => setFullStage(false)}
-          />
-        </div>
-      </>
-    );
-  }
 
   return (
     <AppShell tab={tab} onTab={setTab}>
@@ -333,18 +250,12 @@ export default function Gallery() {
           <Section title="Listen · audio engines (real previews)">
             <AudioDemo />
           </Section>
-
           <Section title="Year card · answers">
             <TrainingDemo />
           </Section>
-
           <Section title="Party pad buttons">
             <AnswerPad variant="pad" onAnswer={() => {}} />
-          </Section>
-
-          <Section title="Countdown ring · timer bar">
-            <TimerDemo />
-          </Section>
+          </Section>{" "}
         </div>
       </div>
 
@@ -353,13 +264,7 @@ export default function Gallery() {
           <Section title="Reveal · hit">
             <SongHead
               cover={
-                <Cover
-                  title={s.title}
-                  artist={s.artist}
-                  album={s.album}
-                  src={s.art}
-                  flip
-                />
+                <Cover title={s.title} artist={s.artist} src={s.art} flip />
               }
               title={s.title}
               artist={s.artist}
@@ -376,13 +281,7 @@ export default function Gallery() {
           </Section>
           <Section title="Reveal · miss, years a step apart">
             <SongHead
-              cover={
-                <Cover
-                  title="Like a Prayer"
-                  artist="Madonna"
-                  album="Like a Prayer"
-                />
-              }
+              cover={<Cover title="Like a Prayer" artist="Madonna" />}
               title="Like a Prayer"
               artist="Madonna"
               meta="no cover found: the placeholder"
@@ -420,33 +319,15 @@ export default function Gallery() {
               className="row"
               style={{ alignItems: "flex-end", flexWrap: "wrap" }}
             >
-              <Cover
-                title={s.title}
-                artist={s.artist}
-                album={s.album}
-                src={s.art}
-                size={100}
-              />
-              <Cover
-                title="Superstition"
-                artist="Stevie Wonder"
-                album="Talking Book"
-                size={100}
-              />
+              <Cover title={s.title} artist={s.artist} src={s.art} size={100} />
+              <Cover title="Superstition" artist="Stevie Wonder" size={100} />
               <Cover
                 title="Bohemian Rhapsody"
                 artist="Queen"
-                album="A Night at the Opera (2011 Remaster)"
                 src="/missing-cover.jpg"
                 size={100}
               />
-              <Cover
-                title="Hey Ya!"
-                artist="OutKast"
-                album="Speakerboxxx/The Love Below"
-                size={56}
-                mini
-              />
+              <Cover title="Hey Ya!" artist="OutKast" size={56} mini />
             </div>
           </Section>
         </div>
@@ -461,60 +342,6 @@ export default function Gallery() {
           <div className="col">
             <Podium players={PLAYERS} />
           </div>
-        </div>
-      </Section>
-
-      <Section title="Training: listen & guess · reveal (two columns, stacked on iPad portrait)">
-        <div className="g-frames">
-          <Frame kind="stage" caption="Training · listen & guess">
-            <TrainPlay />
-          </Frame>
-          <Frame kind="portrait" caption="Training · listen & guess, 820 px">
-            <TrainPlay />
-          </Frame>
-          <Frame kind="portrait" caption="Training · reveal, 820 px">
-            <TrainReveal />
-          </Frame>
-        </div>
-      </Section>
-
-      <Section title="Party stage (iPad / laptop / TV)">
-        <Button
-          small
-          variant="ghost"
-          icon="party"
-          onClick={() => setFullStage(true)}
-          style={{ marginBottom: 16 }}
-        >
-          Stage full screen, scaled to the window
-        </Button>
-        <div className="g-frames">
-          <Frame kind="stage" caption="Stage · round live">
-            <StageLive />
-          </Frame>
-          <Frame kind="stage" caption="Stage · round result">
-            <StageResult />
-          </Frame>
-          <Frame kind="stage" caption="Stage · game over">
-            <StageOver />
-          </Frame>
-        </div>
-      </Section>
-
-      <Section title="Party pad (phone)">
-        <div className="g-frames pads">
-          <Frame kind="pad" caption="Pad · round live">
-            <PadLive />
-          </Frame>
-          <Frame kind="pad" caption="Pad · locked out">
-            <PadOut />
-          </Frame>
-          <Frame kind="pad" caption="Pad · you got it">
-            <PadResult won />
-          </Frame>
-          <Frame kind="pad" caption="Pad · someone was faster">
-            <PadResult won={false} />
-          </Frame>
         </div>
       </Section>
     </AppShell>
