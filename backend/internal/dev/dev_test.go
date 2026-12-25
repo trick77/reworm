@@ -1,12 +1,9 @@
 package dev
 
 import (
-	"bytes"
 	"context"
-	"encoding/binary"
 	"errors"
 	"maps"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,38 +14,14 @@ import (
 	"github.com/trick77/reworm/internal/deck"
 	"github.com/trick77/reworm/internal/preview"
 	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
-
-// writeWAV writes secs seconds of a sine tone as 8 kHz 8-bit mono PCM: what the e2e setup generates too.
-func writeWAV(t *testing.T, file string, hz float64, secs int) {
-	t.Helper()
-	const rate = 8000
-	n := rate * secs
-	var b bytes.Buffer
-	le := func(v any) { _ = binary.Write(&b, binary.LittleEndian, v) }
-	b.WriteString("RIFF")
-	le(uint32(36 + n))
-	b.WriteString("WAVEfmt ")
-	le(uint32(16))
-	le(uint16(1)) // PCM
-	le(uint16(1)) // mono
-	le(uint32(rate))
-	le(uint32(rate)) // bytes per second
-	le(uint16(1))    // block align
-	le(uint16(8))    // bits per sample
-	b.WriteString("data")
-	le(uint32(n))
-	for i := range n {
-		b.WriteByte(byte(128 + 60*math.Sin(2*math.Pi*hz*float64(i)/rate)))
-	}
-	if err := os.WriteFile(file, b.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestPreviews(t *testing.T) {
 	dir := t.TempDir()
-	writeWAV(t, filepath.Join(dir, "dq.wav"), 440, 1)
+	if err := os.WriteFile(filepath.Join(dir, "dq.wav"), []byte("RIFF\x00\x00\x00\x00WAVE"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Mkdir(filepath.Join(dir, "sub.wav"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -108,11 +81,7 @@ func TestNewPreviews_needsADirectory(t *testing.T) {
 
 func TestLoadSongs(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	file := filepath.Join(t.TempDir(), "songs.jsonl")
 	write := func(s string) {
 		if err := os.WriteFile(file, []byte(s), 0o600); err != nil {
@@ -155,11 +124,7 @@ func TestLoadSongs(t *testing.T) {
 
 func TestCheckData_refusesRealSongs(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	if err := CheckData(ctx, db); err != nil {
 		t.Errorf("empty data dir: %v", err)
 	}
@@ -249,11 +214,7 @@ VALUES ('mbid-1', 'A', 'B', 1999, 'card')`); err != nil {
 
 func TestLoadSongs_refusesABadFixture(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"garbled":   `{"id":`,

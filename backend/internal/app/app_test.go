@@ -22,6 +22,7 @@ import (
 	"github.com/trick77/reworm/internal/preview"
 	"github.com/trick77/reworm/internal/server"
 	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 func lookup(vars map[string]string) func(string) string {
@@ -155,11 +156,7 @@ VALUES ('mbid-1', 'A', 'B', 1999, 'card')`); err != nil {
 func TestNewAPI_devRig(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, filepath.Join(dir, "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	clips := filepath.Join(dir, "clips")
 	songs := filepath.Join(dir, "songs.jsonl")
 	if err := os.Mkdir(clips, 0o750); err != nil {
@@ -256,11 +253,7 @@ func TestMain_badConfigFailsBoot(t *testing.T) {
 func TestNewAPI(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, filepath.Join(dir, "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	cfg := Config{DataDir: dir, PublicFQDN: "reworm.example"}
 	prev := previewSource
 	defer func() { previewSource = prev }()
@@ -301,11 +294,7 @@ func TestNewAPI(t *testing.T) {
 func TestNewAPI_publicPath(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	db, err := store.Open(ctx, filepath.Join(dir, "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	for cfg, want := range map[Config]string{
 		{DataDir: dir, PublicFQDN: "games.example", PublicPath: "/reworm"}: "https://games.example/reworm/setup/",
 		{DataDir: dir, PublicPath: "/reworm"}:                              "/reworm/setup/",

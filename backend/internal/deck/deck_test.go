@@ -6,23 +6,18 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 // testRepo is a Repo on a fresh database holding a few songs.
 func testRepo(t *testing.T) *Repo {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := storetest.Open(t)
 	for _, q := range []string{
 		`INSERT INTO songs (id, artist, title, year, year_source, cover_url, sets, categories, genres, apple_id, storefront)
 		 VALUES ('dq', 'ABBA', 'Dancing Queen', 1976, 'card', 'https://img/{w}x{h}bb.jpg', '["essentials","mega-mix"]', '["number-ones"]', '["pop","disco-funk"]', '1', 'ch')`,

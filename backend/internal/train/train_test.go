@@ -10,7 +10,6 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"github.com/trick77/reworm/internal/engine"
 	"github.com/trick77/reworm/internal/preview"
 	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 type env struct {
@@ -40,11 +40,7 @@ type env struct {
 func newEnv(t *testing.T, previews preview.Source, n int) *env {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := storetest.Open(t)
 	e := &env{t: t, db: db, now: time.Date(2026, 11, 4, 20, 0, 0, 0, time.Local), year: map[string]int{}}
 	for i := range n {
 		id, y := fmt.Sprintf("s%d", i), 1960+7*i
@@ -53,6 +49,7 @@ func newEnv(t *testing.T, previews preview.Source, n int) *env {
 			t.Fatal(err)
 		}
 	}
+	var err error
 	e.acc, err = account.New(account.Options{DB: db, Key: make([]byte, 32), ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
@@ -406,14 +403,8 @@ func TestStreak_inThePlayersZone(t *testing.T) {
 	}
 }
 
-type downSource struct{}
-
-func (downSource) PreviewURL(context.Context, deck.Song) (string, error) {
-	return "", errors.New("apple: token refused")
-}
-
 func TestSession_sourceDownIs503(t *testing.T) {
-	e := newEnv(t, downSource{}, 3)
+	e := newEnv(t, &switchable{down: true}, 3)
 	if rec := e.do(http.MethodPost, "/api/train/sessions", Config{}); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("source down = %d, want 503", rec.Code)
 	}

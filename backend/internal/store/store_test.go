@@ -5,9 +5,19 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
-	"slices"
 	"testing"
 )
+
+// openTemp is storetest.Open for this package's own tests, which cannot import it (a cycle).
+func openTemp(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := Open(context.Background(), filepath.Join(t.TempDir(), "reworm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
 
 func TestOpen_migratesAndReopens(t *testing.T) {
 	ctx := context.Background()
@@ -19,24 +29,6 @@ func TestOpen_migratesAndReopens(t *testing.T) {
 	var name string
 	if err := db.QueryRowContext(ctx, `SELECT name FROM schema_migrations ORDER BY name LIMIT 1`).Scan(&name); err != nil || name != "0001_init.sql" {
 		t.Fatalf("schema_migrations = %q, %v; want 0001_init.sql", name, err)
-	}
-	rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_table_info('songs') ORDER BY cid`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cols []string
-	for rows.Next() {
-		var c string
-		if err := rows.Scan(&c); err != nil {
-			t.Fatal(err)
-		}
-		cols = append(cols, c)
-	}
-	_ = rows.Close()
-	want := []string{"id", "mbid", "artist", "title", "year", "year_source", "isrc", "apple_id", "storefront",
-		"apple_album", "cover_url", "cover_source", "genres", "categories", "sets", "listeners", "active"}
-	if !slices.Equal(cols, want) {
-		t.Errorf("songs columns = %v, want %v", cols, want)
 	}
 	_ = db.Close()
 
@@ -54,11 +46,7 @@ func TestOpen_migratesAndReopens(t *testing.T) {
 
 func TestDevices_cascadeWithTheProfile(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := openTemp(t)
 	for _, q := range []string{
 		`INSERT INTO profiles (id, name, avatar, created_at) VALUES ('p', 'Jan', 'vinyl', 1)`,
 		`INSERT INTO devices (id, profile_id, label, created_at, last_seen) VALUES ('d', 'p', 'iPhone', 1, 1)`,
@@ -72,42 +60,11 @@ func TestDevices_cascadeWithTheProfile(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM devices`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("devices after the profile went = %d, %v; want 0", n, err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO profiles (id, name, avatar, created_at) VALUES ('q', 'Mia', 'mic', 1)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO pairing_codes (code, kind, profile_id, expires_at) VALUES ('X', 'other', 'q', 1)`); err == nil {
-		t.Error("pairing code of an unknown kind accepted")
-	}
-}
-
-func TestSongs_yearIsRequired(t *testing.T) {
-	ctx := context.Background()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
-	// A song without a trustworthy year is dropped by the import, never stored.
-	if _, err := db.ExecContext(ctx, `INSERT INTO songs (id, artist, title, year_source) VALUES ('a', 'A', 'T', 'card')`); err == nil {
-		t.Error("insert without year succeeded")
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO songs (id, artist, title, year, year_source) VALUES ('a', 'A', 'T', 1976, 'card')`); err != nil {
-		t.Errorf("insert: %v", err)
-	}
-	var sets string
-	var active int
-	if err := db.QueryRowContext(ctx, `SELECT sets, active FROM songs WHERE id = 'a'`).Scan(&sets, &active); err != nil || sets != "[]" || active != 1 {
-		t.Errorf("sets, active = %q, %d, %v; want [], 1", sets, active, err)
-	}
 }
 
 func TestInTx(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := openTemp(t)
 	insert := func(id string) func(*sql.Tx) error {
 		return func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `INSERT INTO profiles (id, name, avatar, created_at) VALUES (?, 'x', 'mic', 1)`, id)

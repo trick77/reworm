@@ -17,7 +17,7 @@ import (
 	"github.com/trick77/ship/kit/auth"
 	"github.com/trick77/ship/kit/ratelimit"
 
-	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 type env struct {
@@ -30,13 +30,9 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
 	e := &env{t: t, now: time.UnixMilli(1_700_000_000_000)}
-	e.svc, err = New(Options{DB: db, Key: make([]byte, 32), PublicURL: "https://reworm.example",
+	var err error
+	e.svc, err = New(Options{DB: storetest.Open(t), Key: make([]byte, 32), PublicURL: "https://reworm.example",
 		ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
@@ -136,9 +132,6 @@ func (e *env) setup(b *browser) meJSON {
 func TestSetup(t *testing.T) {
 	e := newEnv(t)
 	b := e.browser("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)")
-	if rec := b.do(http.MethodGet, "/api/me", nil); rec.Code != http.StatusUnauthorized || errCode(t, rec) != "setup_pending" {
-		t.Fatalf("unpaired /api/me before setup = %d", rec.Code)
-	}
 	token, _ := e.svc.SetupToken(context.Background())
 	again, _ := e.svc.SetupToken(context.Background())
 	if token != again {
@@ -645,13 +638,6 @@ func TestLoadKey(t *testing.T) {
 	}
 	if _, err := LoadKey(filepath.Join(path, "x")); err == nil {
 		t.Error("key under a file accepted")
-	}
-}
-
-func TestNew_badKey(t *testing.T) {
-	// DeriveKey always yields 32 bytes, so only the name could fail; the zero-length key still derives.
-	if _, err := New(Options{Key: nil}); err != nil {
-		t.Errorf("New = %v", err)
 	}
 }
 

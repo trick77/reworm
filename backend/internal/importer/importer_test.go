@@ -213,6 +213,24 @@ func run(t *testing.T, ep Endpoints, env map[string]string, args ...string) (int
 	return code, stderr.String()
 }
 
+// readDataset is the songs.jsonl a run wrote to data: its bytes and its songs by id.
+func readDataset(t *testing.T, data string) ([]byte, map[string]song.Song) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(data, "songs.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	songs, err := song.Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]song.Song{}
+	for _, s := range songs {
+		byID[s.ID] = s
+	}
+	return b, byID
+}
+
 func TestImport_cardsThenSongs(t *testing.T) {
 	var mbHits, lfHits atomic.Int32
 	srv := services(t, &mbHits, &lfHits)
@@ -263,19 +281,8 @@ func TestImport_cardsThenSongs(t *testing.T) {
 	if !strings.Contains(out, "no longer configured") || !strings.Contains(out, "old-set.csv") {
 		t.Errorf("no warning about the stray snapshot:\n%s", out)
 	}
-	b, err := os.ReadFile(filepath.Join(data, "songs.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	songs, err := song.Decode(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	byID := map[string]song.Song{}
-	for _, s := range songs {
-		byID[s.ID] = s
-	}
-	if len(songs) != 4 {
+	b, byID := readDataset(t, data)
+	if len(byID) != 4 {
 		t.Fatalf("songs:\n%s", b)
 	}
 	// The title as shown drops the release note; the id keeps the card's spelling.
@@ -379,7 +386,7 @@ func TestImport_cardsThenSongs(t *testing.T) {
 	if code, out := run(t, ep, nil, "-env", envFile, "-data", data, "songs"); code != 0 {
 		t.Fatalf("online rerun: exit %d\n%s", code, out)
 	}
-	online, _ := os.ReadFile(filepath.Join(data, "songs.jsonl"))
+	_, online := readDataset(t, data)
 	if err := os.WriteFile(filepath.Join(data, "cards", "essentials.csv"),
 		[]byte("artist,title,year\nABBA,Dancing Queen,1975\nFresh,Track,2001\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -392,23 +399,13 @@ func TestImport_cardsThenSongs(t *testing.T) {
 	if !strings.Contains(out, "left out") {
 		t.Errorf("no word about the left-out card:\n%s", out)
 	}
-	off, _ := os.ReadFile(filepath.Join(data, "songs.jsonl"))
-	offSongs, _ := song.Decode(off)
-	var prevDQ, offDQ song.Song
-	onSongs, _ := song.Decode(online)
-	for _, s := range onSongs {
-		if s.ID == "dq-studio" {
-			prevDQ = s
-		}
-	}
-	for _, s := range offSongs {
-		if s.ID == "dq-studio" {
-			offDQ = s
-		}
+	_, off := readDataset(t, data)
+	for _, s := range off {
 		if s.Artist == "Fresh" {
 			t.Errorf("offline run resolved a card it has no answers for: %+v", s)
 		}
 	}
+	prevDQ, offDQ := online["dq-studio"], off["dq-studio"]
 	if offDQ.Year != 1975 || offDQ.AppleID != prevDQ.AppleID || offDQ.CoverURL != prevDQ.CoverURL || offDQ.AppleID == "" ||
 		!slices.Equal(offDQ.Genres, prevDQ.Genres) || offDQ.Listeners != prevDQ.Listeners || len(offDQ.Genres) == 0 {
 		t.Errorf("kept Dancing Queen = %+v, previous %+v", offDQ, prevDQ)

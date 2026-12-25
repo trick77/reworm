@@ -7,11 +7,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -24,7 +24,7 @@ import (
 	"github.com/trick77/reworm/internal/account"
 	"github.com/trick77/reworm/internal/deck"
 	"github.com/trick77/reworm/internal/preview"
-	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 type env struct {
@@ -41,11 +41,7 @@ type env struct {
 func newEnv(t *testing.T, previews preview.Source) *env {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := storetest.Open(t)
 	for i, y := range []int{1976, 1975, 1995, 1984} {
 		if _, err := db.ExecContext(ctx, `INSERT INTO songs (id, artist, title, year, year_source, sets) VALUES (?, ?, ?, ?, 'card', '["essentials"]')`,
 			string(rune('a'+i)), "Artist", "Title", y); err != nil {
@@ -54,6 +50,7 @@ func newEnv(t *testing.T, previews preview.Source) *env {
 	}
 	e := &env{t: t, now: t0, db: db}
 	key := make([]byte, 32)
+	var err error
 	e.acc, err = account.New(account.Options{DB: db, Key: key, ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
@@ -546,13 +543,7 @@ func TestEvents_stateOnEveryChange(t *testing.T) {
 	}
 	// Shutdown ends the stream.
 	e.svc.Close()
-	if _, err := r.ReadString('\n'); err == nil {
-		for {
-			if _, err := r.ReadString('\n'); err != nil {
-				break
-			}
-		}
-	}
+	_, _ = io.Copy(io.Discard, r)
 }
 
 func TestWait_HTTP(t *testing.T) {

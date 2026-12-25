@@ -25,10 +25,7 @@ func shares(t *testing.T, rng *rand.Rand, difficulty string, shift, year int) [4
 	var n [4]int
 	for range draws {
 		p, tier := Propose(rng, year, difficulty, shift, 2026)
-		d := p - year
-		if d < 0 {
-			d = -d
-		}
+		d := max(p-year, year-p)
 		if lo, hi := tierRange[tier][0], tierRange[tier][1]; d < lo || d > hi {
 			t.Fatalf("%s proposal %d for %d is %d off", tier, p, year, d)
 		}
@@ -50,16 +47,11 @@ func near(a, b [4]float64) bool {
 	return true
 }
 
-func normalized(m Mix) [4]float64 {
-	sum := m[0] + m[1] + m[2] + m[3]
-	return [4]float64{m[0] / sum, m[1] / sum, m[2] / sum, m[3] / sum}
-}
-
 func TestPropose_baseMixPerDifficulty(t *testing.T) {
 	rng := seeded(1)
 	for _, d := range difficulties {
 		got := shares(t, rng, d, 0, 1976)
-		if want := normalized(Mixes[d]); !near(got, want) {
+		if want := Mixes[d]; !near(got, want) {
 			t.Errorf("%s: shares %.3f, want %.3f ± %.2f", d, got, want, tolerance)
 		}
 	}
@@ -71,7 +63,7 @@ func TestPropose_shiftedMixesMatchTheMock(t *testing.T) {
 	if got := shares(t, rng, "medium", -1, 1985); !near(got, [4]float64{.47, .35, .08, .11}) {
 		t.Errorf("after a miss: %.3f", got)
 	}
-	if got := shares(t, rng, "medium", 1, 1985); !near(got, normalized(Mix{.20, .30, .2975, .2025})) {
+	if got := shares(t, rng, "medium", 1, 1985); !near(got, [4]float64{.20, .30, .2975, .2025}) {
 		t.Errorf("on a streak: %.3f", got)
 	}
 	// Two steps harder on Hard leaves no easy ones.

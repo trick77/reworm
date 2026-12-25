@@ -81,21 +81,10 @@ func TestImport_chartsThenSongs(t *testing.T) {
 	if code, out := run(t, ep, env, "-data", data, "songs"); code != 0 {
 		t.Fatalf("songs: exit %d\n%s", code, out)
 	}
-	b, err := os.ReadFile(filepath.Join(data, "songs.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	songs, err := song.Decode(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	byID := map[string]song.Song{}
-	for _, s := range songs {
-		byID[s.ID] = s
-	}
+	b, byID := readDataset(t, data)
 	// Fresh Song: dated by MusicBrainz, in Mega Mix only (Rock Anthems and Christmas Hits are not configured).
 	fresh := byID["fresh"]
-	if len(songs) != 3 || fresh.Year != 2024 || fresh.YearSource != song.YearMusicBrainz || fresh.AppleID != "fresh-1" ||
+	if len(byID) != 3 || fresh.Year != 2024 || fresh.YearSource != song.YearMusicBrainz || fresh.AppleID != "fresh-1" ||
 		!slices.Equal(fresh.Sets, []string{"mega-mix"}) || !slices.Equal(fresh.Categories, []string{"gen-alpha"}) {
 		t.Fatalf("songs:\n%s", b)
 	}
@@ -338,13 +327,6 @@ func TestMinListenersAndChristmasTag(t *testing.T) {
 	if minListeners(1990) != billboardMinListeners[ys[0]] || minListeners(2030) != billboardMinListeners[ys[2]] ||
 		minListeners(2024) != billboardMinListeners[2024] {
 		t.Errorf("minListeners")
-	}
-	tags := func(names ...string) []lastfm.Tag {
-		var out []lastfm.Tag
-		for _, n := range names {
-			out = append(out, lastfm.Tag{Name: n})
-		}
-		return out
 	}
 	if !christmasTag(tags("pop", "Christmas Songs")) || !christmasTag(tags("xmas")) ||
 		christmasTag(tags("a", "b", "c", "d", "e", "christmas")) || christmasTag(nil) {
