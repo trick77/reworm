@@ -1,11 +1,11 @@
 // Preview player: plays an Apple Music preview (90 s AAC, CORS *) with a fade in and out, as the mock's
 // audio section (AUD, fadeIn, fadeOut, startCardAudio) does.
 //
-// Two engines, switchable at runtime, a hedge for milestone 0 (real iPhone/iPad):
+// Two engines, switchable at runtime (Settings), because Web Audio may follow the iPhone's silent switch
+// (unverified on a device):
 // - "webaudio": <audio> → MediaElementSource → GainNode, fades by linearRampToValueAtTime. iOS Safari ignores
-//   audio.volume, so this is the only way to fade there. Risk: Web Audio may follow the silent switch.
+//   audio.volume, so this is the only way to fade there.
 // - "element": the plain <audio>; fades by stepping volume where volume works, none where it doesn't (iOS).
-// If iOS mutes Web Audio on the silent switch, the default flips to "element".
 //
 // Two elements, A/B: the active one plays, the idle one preloads the next clip, and play() of that clip swaps
 // them. Both are created and played once (muted) inside the first tap: iOS lets an element that played from a
@@ -50,7 +50,7 @@ export type AudioEnv = {
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
 // setAudioSession asks Safari 17+ to treat the page's audio as playback, which should keep it audible with
-// the silent switch on (to verify in milestone 0). Elsewhere it does nothing.
+// the silent switch on (unverified on a device). Elsewhere it does nothing.
 export function setAudioSession(nav?: Navigator) {
   try {
     const s = (nav as AudioSessionNavigator | undefined)?.audioSession;
@@ -181,11 +181,6 @@ export class PreviewPlayer {
         el.muted = false;
       };
       const p = el.play();
-      if (!p) {
-        el.pause();
-        unmute();
-        continue;
-      }
       p.then(() => {
         if (this.gen === gen || el !== this.current()) el.pause();
         unmute();
@@ -356,7 +351,7 @@ export class PreviewPlayer {
     el.muted = false; // an unlock's muted play may still be pending on this element
     this.fadeIn(el, fromSilence);
     this.playing = true;
-    el.play()?.catch(() => {
+    el.play().catch(() => {
       // autoplay refused (no tap yet) or cut short by a newer start: only the newest start counts
       if (gen !== this.gen) return;
       this.playing = false;

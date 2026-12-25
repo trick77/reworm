@@ -24,7 +24,7 @@ import { Verdict } from "../components/Verdict";
 import { Vinyl } from "../components/Vinyl";
 import { ClipTime, Waveform } from "../components/Waveform";
 import { YearCard } from "../components/YearCard";
-import { WormLogo } from "../WormLogo";
+import { Brand } from "../screens/common";
 import { PLAYERS, SONGS } from "./demo";
 import "./gallery.css";
 
@@ -139,14 +139,7 @@ export default function Gallery() {
   return (
     <AppShell tab={tab} onTab={setTab}>
       <div className="row between" style={{ marginTop: 4 }}>
-        <div className="row">
-          <div className="seal">
-            <WormLogo />
-          </div>
-          <div className="brand">
-            Re<span>worm</span>
-          </div>
-        </div>
+        <Brand />
         <Pill>component gallery</Pill>
       </div>
 

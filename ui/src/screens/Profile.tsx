@@ -11,6 +11,7 @@ import { Avatar, AvatarPicker } from "../components/Avatar";
 import { Button, Card } from "../components/Controls";
 import { WormLogo } from "../WormLogo";
 import {
+  ErrorLine,
   GetProfile,
   Loading,
   Problem,
@@ -18,6 +19,7 @@ import {
   Screen,
   ScreenHead,
   secondsLeft,
+  useMove,
   useNow,
 } from "./common";
 
@@ -189,7 +191,7 @@ export function MePage() {
               Add a device
             </Button>
           )}
-          {error && <div className="err">{error.message}</div>}
+          <ErrorLine message={error?.message} />
           <div className="sub" style={{ fontSize: 12, marginTop: 10 }}>
             No passwords: each device keeps a login cookie for a year. Remove a
             lost phone here.
@@ -204,7 +206,6 @@ export function MePage() {
           </Button>
         </div>
       </div>
-      <div style={{ height: 10 }} />
     </Screen>
   );
 }
@@ -245,29 +246,22 @@ export function Setup({ token: given }: { token?: string }) {
   const token = given ?? params.get("token") ?? "";
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState("vinyl");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = !!token && name.trim().length > 0 && !busy;
+  const m = useMove(
+    () => api.setup({ token, name: name.trim(), avatar }),
+    () => {
+      reload();
+      go("/", { replace: true });
+    },
+    (err) =>
+      err.status === 410
+        ? "This setup link was already used. Get a code from a device that has a profile."
+        : err.status === 403
+          ? "This setup link isn't valid. Copy it again from the container log."
+          : err.message,
+  );
+  const ready = !!token && name.trim().length > 0 && !m.busy;
   const create = () => {
-    if (!ready) return;
-    setBusy(true);
-    api.setup({ token, name: name.trim(), avatar }).then(
-      () => {
-        reload();
-        go("/", { replace: true });
-      },
-      (e: unknown) => {
-        const err = toApiError(e);
-        setBusy(false);
-        setError(
-          err.status === 410
-            ? "This setup link was already used. Get a code from a device that has a profile."
-            : err.status === 403 || err.status === 401
-              ? "This setup link isn't valid. Copy it again from the container log."
-              : err.message,
-        );
-      },
-    );
+    if (ready) m.run();
   };
   return (
     <Screen
@@ -318,11 +312,7 @@ export function Setup({ token: given }: { token?: string }) {
           Pick your avatar
         </div>
         <AvatarPicker value={avatar} onChange={setAvatar} />
-        {error && (
-          <div className="err" role="alert">
-            {error}
-          </div>
-        )}
+        <ErrorLine message={m.error} />
       </div>
     </Screen>
   );

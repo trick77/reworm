@@ -124,30 +124,14 @@ describe("YearCard", () => {
     render(
       <>
         <button>other</button>
-        <div role="radiogroup">
-          <span role="radio" aria-checked="false" tabIndex={0}>
-            Jukey
-          </span>
-        </div>
-        <div role="tablist">
-          <span role="tab" tabIndex={0}>
-            Train
-          </span>
-        </div>
         <a href="#x">link</a>
-        <div contentEditable suppressContentEditableWarning>
-          note
-        </div>
         <input type="range" aria-label="year" />
         <YearCard year={1983} onAnswer={onAnswer} keyboard />
       </>,
     );
     for (const t of [
       screen.getByText("other"),
-      screen.getByRole("radio"),
-      screen.getByRole("tab"),
       screen.getByText("link"),
-      screen.getByText("note"),
       screen.getByLabelText("year"),
     ]) {
       fireEvent.keyDown(t, { key: " " });

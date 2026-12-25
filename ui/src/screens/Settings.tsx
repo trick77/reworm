@@ -125,7 +125,6 @@ export function Settings() {
           </Card>
         </div>
       </div>
-      <div style={{ height: 10 }} />
     </Screen>
   );
 }

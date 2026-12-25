@@ -141,7 +141,9 @@
   width: auto;
   padding: 0 14px;
 }
-.btn:disabled {
+.btn:disabled,
+.choice:disabled,
+.padbtn:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -538,11 +540,6 @@
 .choice.mid small {
   color: #ffffffa0;
 }
-.choice:disabled,
-.padbtn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 .padbtns {
   flex: 1;
   display: flex;
@@ -758,9 +755,6 @@
 .verdict.bad {
   background: linear-gradient(160deg, #3d1e1a, #2a1714);
   border: 1px solid #5a2a23;
-}
-.verdict.center {
-  text-align: center;
 }
 .verdict .big {
   font-size: 76px;

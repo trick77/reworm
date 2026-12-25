@@ -1,6 +1,6 @@
 // /train/:id — a training session on this device: listen & guess, the reveal, the summary. The session
 // lives on the server, so a reload resumes at the current card.
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import type { ApiError } from "../../api/client";
 import { toApiError, useApi, useAsync } from "../../api/context";
@@ -30,6 +30,7 @@ import {
   YEAR_MAX,
   YEAR_MIN,
 } from "../../lib/prefs";
+import { useKeydown } from "../../lib/useKeydown";
 import {
   accColor,
   GetProfile,
@@ -132,17 +133,11 @@ function Listen() {
 
 function PinDial({ onPin }: { onPin: (year: number) => void }) {
   const [year, setYear] = useState(1990);
-  const lock = useEffectEvent(() => onPin(year));
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        lock();
-      }
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
+  useKeydown((e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    onPin(year);
+  });
   return (
     <>
       <div className="dial">
@@ -444,7 +439,6 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
           </div>
         </div>
       )}
-      <div style={{ height: 8 }} />
     </AppShell>
   );
 }
@@ -541,12 +535,12 @@ export function Training({ id }: { id: string }) {
       );
     } else setView("summary");
   };
-  const onEnter = useEffectEvent((e: KeyboardEvent) => {
+  useKeydown((e) => {
     if (e.key !== "Enter" || shown !== "reveal") return;
     e.preventDefault();
     next();
   });
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
+  useKeydown((e) => {
     if (shown !== "play" || e.target instanceof HTMLInputElement) return;
     const p = player();
     if (e.key === "r") p.replay();
@@ -555,14 +549,6 @@ export function Training({ id }: { id: string }) {
       else p.resume();
     }
   });
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      onEnter(e);
-      onKey(e);
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, []);
 
   if (ses.error)
     return (
@@ -637,7 +623,6 @@ export function Training({ id }: { id: string }) {
           </div>
         )}
         <Reveal a={answered} streak={streak} />
-        <div style={{ height: 8 }} />
       </AppShell>
     );
 

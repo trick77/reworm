@@ -165,6 +165,18 @@ describe("profiles and devices", () => {
     vi.useRealTimers();
   });
 
+  it("says why a device could not be removed", async () => {
+    const api = new FakeWorld().device("p-jan");
+    api.removeDevice = () =>
+      Promise.reject(new ApiError(503, "down", "remove down"));
+    renderApp("/me", api);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove MacBook · Safari" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("remove down");
+    expect(screen.getByText("MacBook · Safari")).toBeInTheDocument();
+  });
+
   it("a device without a profile creates one right on the profile page", async () => {
     const world = new FakeWorld();
     const fresh = world.device();
