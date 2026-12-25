@@ -14,7 +14,7 @@ import (
 	"github.com/trick77/reworm/internal/song"
 )
 
-// Override is one hand fix. Genres nil leaves the song's; an empty list clears them.
+// Override is one hand fix. Genres nil leaves the song's; an empty list leaves only its sets' genres.
 type Override struct {
 	Year       int      `json:"year,omitempty"`
 	AppleID    string   `json:"apple_id,omitempty"`

@@ -76,8 +76,8 @@ func (p *Pipeline) tagAll(ctx context.Context, rs []resolved, skip func(id strin
 	return nil
 }
 
-// tag looks the song up on Last.fm by its readings in order (readings): the first track found counts, its listeners
-// are the song's, its top tags give the genres; no genre among them (Udo Lindenberg's tracks carry no tags), the
+// tag looks the song up on Last.fm by its readings in order (readings): a card song takes the first track found, a
+// chart song the most listened one. Its listeners are the song's, its top tags give the genres; no genre among them (Udo Lindenberg's tracks carry no tags), the
 // artist's top tags do. Offline, a song whose answers are not cached keeps what the previous dataset has, its sets'
 // genres as they are now added (a set it left keeps its genre until the next online run).
 func (p *Pipeline) tag(ctx context.Context, r *resolved) error {

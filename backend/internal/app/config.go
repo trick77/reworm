@@ -14,7 +14,7 @@ import (
 type Config struct {
 	// Addr is the listen address.
 	Addr string
-	// DataDir holds the database (and later the cover cache): the container's volume.
+	// DataDir holds the database, the session key, the Apple token and the cover cache: the container's volume.
 	DataDir string
 	// PublicFQDN is the hostname the app is reached on (pairing and setup links); empty for local use.
 	PublicFQDN string

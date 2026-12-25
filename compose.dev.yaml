@@ -22,7 +22,7 @@ services:
     environment:
       BACKEND_ADDR: ":8080"
       BACKEND_DATA_DIR: "/data"
-      BACKEND_LOG_LEVEL: "${BACKEND_LOG_LEVEL:-debug}"
+      BACKEND_LOG_LEVEL: "debug"
       # No proxy in front. Docker's port forwarding shows every client with the same gateway address, so all
       # devices share one rate-limit budget here (production sees them apart behind Traefik).
       BACKEND_TRUSTED_PROXIES: "0"

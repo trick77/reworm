@@ -212,7 +212,6 @@ func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Identity)) 
 	}
 }
 
-// newDevice adds a device for profileID inside tx.
 func (s *Service) newDevice(ctx context.Context, tx *sql.Tx, profileID, label string) (string, error) {
 	id := api.ID()
 	now := s.now().UnixMilli()
@@ -221,7 +220,6 @@ func (s *Service) newDevice(ctx context.Context, tx *sql.Tx, profileID, label st
 	return id, err
 }
 
-// newProfile adds a profile inside tx.
 func (s *Service) newProfile(ctx context.Context, tx *sql.Tx, name, avatar string, admin bool) (string, error) {
 	id := api.ID()
 	_, err := tx.ExecContext(ctx, `INSERT INTO profiles (id, name, avatar, admin, created_at) VALUES (?, ?, ?, ?, ?)`,

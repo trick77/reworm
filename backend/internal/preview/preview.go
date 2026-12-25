@@ -80,7 +80,7 @@ func (c *Cache) PreviewURL(ctx context.Context, s deck.Song) (string, error) {
 	return u, nil
 }
 
-// Fake is a Source for tests and local runs: a URL per song id, ErrNone for the ids in Missing. It counts calls.
+// Fake is a Source for tests: a URL per song id, ErrNone for the ids in Missing. It counts calls.
 type Fake struct {
 	Missing map[string]bool
 

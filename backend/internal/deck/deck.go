@@ -46,7 +46,7 @@ type Revealed struct {
 	Cover  *string `json:"coverUrl"`
 }
 
-// Reveal is s as the reveal shows it: the cover from our own cache (D4), null when there is none.
+// Reveal is s as the reveal shows it: the cover from our own cache, null when there is none.
 func (s Song) Reveal() Revealed {
 	r := Revealed{ID: s.ID, Artist: s.Artist, Title: s.Title, Year: s.Year}
 	if s.CoverVersion != "" {
