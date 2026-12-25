@@ -39,11 +39,8 @@ the cached image); roll back by naming a release tag (`ghcr.io/trick77/reworm:0.
 are `BACKEND_*` variables (`BACKEND_ADDR`, `BACKEND_DATA_DIR`, `BACKEND_LOG_LEVEL`) plus `PUBLIC_FQDN` and
 `PUBLIC_PATH`.
 
-`compose.dev.yaml` builds the image from the checkout and serves it on port 8081 (beside `make run` on 8080; phones
-on the LAN reach it at `http://<this machine>:8081`) without Traefik and without `.env`:
-`mkdir -p data/compose-dev` (on Linux also `sudo chown 65532:65532 data/compose-dev`), then
-`docker compose -f compose.dev.yaml up --build`. The setup link in its log is path-only: open
-`http://localhost:8081/setup/<token>`.
+`compose.dev.yaml` runs the image built from the checkout on port 8081, without Traefik and `.env`; the commands are
+in its header.
 
 ## Licence
 

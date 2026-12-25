@@ -5,8 +5,8 @@ dataset:
 	cp data/songs.jsonl backend/internal/dataset/files/songs.jsonl
 
 # The song database: card snapshots from the lists named in .env.local, chart snapshots from Wikipedia
-# (2023 to last year), then the songs. The song step takes about an hour on an empty data/cache
-# (MusicBrainz, 1 req/s); a rerun answers from the cache.
+# (2023 to last year), then the songs. The song step takes hours on an empty data/cache (Apple's
+# 20 req/min sets the pace); a rerun answers from the cache.
 import-cards:
 	cd backend && go run ./cmd/import -env ../.env.local -data ../data cards
 

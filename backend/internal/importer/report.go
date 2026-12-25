@@ -45,8 +45,9 @@ func (r report) markdown() []byte {
 	w("first artist and title, wins. Their year is the\n")
 	w("MusicBrainz first release (the chart year only bounds the search), kept when Apple's track agrees within a\n")
 	w("year and it is no older than the first chart year. One only on Billboard needs a Last.fm listener minimum per\n")
-	w("release year. Each joins Mega Mix, rock or metal without pop/rap/dance/R&B/Latin also Rock Anthems, schlager\n")
-	w("Schlager Fest, a Last.fm \"christmas\" tag Christmas Hits.\n\n")
+	w("release year; on Last.fm a chart song takes the most listened track found, not the first. Each joins Mega Mix,\n")
+	w("rock or metal without pop/rap/dance/R&B/Latin also Rock Anthems, schlager Schlager Fest, a Last.fm\n")
+	w("\"christmas\" tag or a Christmas title Christmas Hits.\n\n")
 
 	bySet := map[string]*struct{ songs, mb, preview int }{}
 	for slug := range r.sets {
@@ -188,8 +189,6 @@ func (r report) markdown() []byte {
 		w("| %s | %d |\n", rule.slug, n)
 	}
 
-	// The listener spread per genre is what the well-known filter for songs without a card is calibrated on: a
-	// candidate needs about the 10th percentile of the card songs of its genre.
 	w("\n## Genres (Last.fm listeners of the songs Last.fm knows)\n\n| genre | songs | on Last.fm | p10 | p50 |\n" +
 		"|---|---:|---:|---:|---:|\n")
 	for _, g := range slices.Sorted(maps.Keys(genreSongs)) {

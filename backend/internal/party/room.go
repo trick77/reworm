@@ -26,7 +26,7 @@ import (
 	"github.com/trick77/reworm/internal/preview"
 )
 
-// Rule constants (D11, D14, D15).
+// Rule constants.
 const (
 	// Countdown is the 3, 2, 1 every screen shows before a round's clip starts.
 	Countdown = 3 * time.Second

@@ -14,8 +14,9 @@ Billboard Year-End Hot 100, UK top ten) are those no card names; a card of the s
 first artist and title, wins. Their year is the
 MusicBrainz first release (the chart year only bounds the search), kept when Apple's track agrees within a
 year and it is no older than the first chart year. One only on Billboard needs a Last.fm listener minimum per
-release year. Each joins Mega Mix, rock or metal without pop/rap/dance/R&B/Latin also Rock Anthems, schlager
-Schlager Fest, a Last.fm "christmas" tag Christmas Hits.
+release year; on Last.fm a chart song takes the most listened track found, not the first. Each joins Mega Mix,
+rock or metal without pop/rap/dance/R&B/Latin also Rock Anthems, schlager Schlager Fest, a Last.fm
+"christmas" tag or a Christmas title Christmas Hits.
 
 ## Totals
 

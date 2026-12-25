@@ -19,7 +19,7 @@ var intervals = []time.Duration{0, 24 * time.Hour, 3 * 24 * time.Hour, 7 * 24 * 
 
 func interval(box int) time.Duration { return intervals[min(box, len(intervals)-1)] }
 
-// Award is a record award (D9), reached at XP.
+// Award is a record award, reached at XP.
 type Award struct {
 	Name string
 	XP   int

@@ -447,7 +447,7 @@ const ICON = {
   qr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/></svg>',
   flame:'<svg viewBox="0 0 24 24" width="16" height="16" fill="#e9b44c"><path d="M12 2s5 4.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 1-3.5S9 11 11 11c0-4 1-9 1-9z"/></svg>',
 };
-// training levels = record awards (D9): bronze → silver → gold → platinum → diamond
+// training levels = record awards: bronze → silver → gold → platinum → diamond
 const AWARDS={bronze:["#c98a52","#7a4a22"],silver:["#e2e6ea","#8d96a3"],gold:["#f3d27a","#b8862b"],platinum:["#f5f7fa","#aab4c3"],diamond:["#bfeaff","#5aa9e6"]};
 const award = (tier,label) => { const [a,b]=AWARDS[tier]; return `<span class="belt"><svg viewBox="0 0 24 24" style="width:24px;height:24px"><defs><linearGradient id="aw-${tier}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#aw-${tier})" stroke="#0006"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#0003"/><circle cx="12" cy="12" r="5" fill="none" stroke="#0003"/><circle cx="12" cy="12" r="2.6" fill="#13110f"/><path d="M6 7.5a8 8 0 0 1 4-3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".7"/></svg>${label}</span>`; };
 function ring(p,size=150,stroke=12,col="var(--jade)"){const r=(size-stroke)/2,c=2*Math.PI*r;return `<svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--panel2)" stroke-width="${stroke}" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${col}" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${c*p} ${c}"/></svg>`}
@@ -842,11 +842,7 @@ function scrSettings(){
    </div><div class="col">
    <div class="label">Play</div>
    <div class="card" style="padding:4px 16px">
-     <div class="set-row"><div>Autoplay next clip</div><div class="toggle on"></div></div>
      <div class="set-row"><div><div>Fade clips in &amp; out</div><div class="m">1.5 s in, 0.8 s out · on answer and skip too</div></div><div class="toggle on"></div></div>
-     <div class="set-row"><div>Haptics &amp; sounds</div><div class="toggle on"></div></div>
-     <div class="set-row"><div><div>Hide album art until reveal</div><div class="m">Covers can give the era away</div></div><div class="toggle on"></div></div>
-     <div class="set-row"><div><div>Daily reminder</div><div class="m">19:30 · keeps your streak</div></div><div class="toggle"></div></div>
    </div>
    <div class="label">Keyboard</div>
    <div class="card sub" style="font-size:13px;line-height:1.9"><span class="kbd">←</span> earlier &nbsp; <span class="kbd">space</span> spot on &nbsp; <span class="kbd">→</span> later &nbsp; <span class="kbd">⏎</span> next &nbsp; <span class="kbd">R</span> replay &nbsp; <span class="kbd">P</span> pause</div>
@@ -909,7 +905,7 @@ function scrJoin(){
   <div class="sticky-cta"><button class="btn primary" data-act="partyjoin">Join game</button></div>`;
 }
 /* ---------- party in-game: STAGE (iPad / laptop on the TV) and PAD (phones) ---------- */
-// demo game state; D11 rules: first correct = 1, correct "Spot on" +1, wrong = locked out, 15 s, first to 10, max 8
+// demo game state; rules: first correct = 1, correct "Spot on" +1, wrong = locked out, 15 s, first to 10, max 8
 const PARTY={round:7,toWin:10,shown:1983,
   song:{t:"Like a Prayer",a:"Madonna",al:"Like a Prayer",y:1989},
   players:[ // name, avatar, score, state during the round: thinking | out
@@ -1141,7 +1137,7 @@ function renderBoard(){
   shotT("Stage · Round live","Clip plays here; the year, a 15 s countdown, all players — locked-out ones greyed with ✕.",scrStage);
   shotT("Stage · Round result","Song, cover, real year and ruler left; who took the round, in how many seconds, and the standings right.",scrStageResult);
   shotT("Stage · Game over","First to 10: podium, confetti, rematch.",scrStageOver);
-  S.cfg={...save.cfg,mode:"ab"}; S.ses=demoSession(7,null); shotT("iPad portrait · Listen & guess","820 px wide: still two columns.",scrPlay,true);
+  S.cfg={...save.cfg,mode:"ab"}; S.ses=demoSession(7,null); shotT("iPad portrait · Listen & guess","820 px wide: one centered column, stage above the year card.",scrPlay,true);
   Object.assign(S,save);
   const gallery=`<div class="board" style="display:block;border-top:1px solid #221e1a"><h2 style="font-size:16px;margin:0 0 18px">Avatar set · 12 comic music objects (own SVG)</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 14px">${AV_KEYS.map(k=>`<div style="text-align:center">${av(k,128)}<div style="margin-top:8px;font-weight:650">${AVATARS[k].name}</div></div>`).join("")}</div></div>`;
@@ -1157,7 +1153,7 @@ function renderNotes(){
   <p>The shown year scatters around the real one: mostly clearly off, sometimes close, rarely exact. Four tiers: easy ±10–25 (other era), clear ±4–9, tight ±1–3, exact. Base mix (easy/clear/tight/exact): Easy 55/25/8/12 · Medium 35/30/20/15 · Hard 12/28/38/22. Per card it shifts: first two cards and the card after a miss lean easy; a streak of 3+ and mastered songs lean tight; a "learning" song leans easy; the re-ask of a song missed this session leans tight/exact (the year was just shown, so it tests recall). Measured on Medium, 4000 draws: 36% ±10+, 29% ±4–9, 20% ±1–3, 15% exact; after a miss 47/35/8/11; on a streak 22/28/29/21. Direction is 50/50 unless one side runs past 1900 or the current year. The reveal labels the card (Easy one / Tight one · 2 yrs off).</p>
   <p>Party mode (the main feature) uses no adaptation: every player sees the same year, so it must be fair, not personal.</p>
   <h2>Audio</h2>
-  <p>Spike-verified: catalog songs carry <code>previews[].url</code>, a <b>90 s</b> AAC m4a (".plus.aac.ep"), with the developer token only. Served from audio-ssl.itunes.apple.com with CORS <code>*</code> and range requests, so the browser plays it directly, no proxy. The 90 s are not the song's start: checked by ear on Dancing Queen, the preview starts ~10 s before the chorus (Apple picks the hook). The intro can't be played without full-track playback. "Before the chorus" plays the preview from 0, "Random spot" seeks inside the 90 s. Every clip fades in (~1.5 s) and fades out at its end, on an answer and on skip; matters most for "Random spot", which lands mid-word. Done with Web Audio (GainNode ramp): iOS Safari ignores <code>audio.volume</code>, and Apple's CORS <code>*</code> lets Web Audio read the stream. The mock plays the real previews (mocks/previews.js, 30 of the 31 sample songs) with these fades; songs without a preview fall back to a simulated clip.</p>
+  <p>Spike-verified: catalog songs carry <code>previews[].url</code>, a <b>90 s</b> AAC m4a (".plus.aac.ep"), with the developer token only. Served from audio-ssl.itunes.apple.com with CORS <code>*</code> and range requests, so the browser plays it directly, no proxy. The 90 s are not the song's start: checked by ear on Dancing Queen, the preview starts ~10 s before the chorus (Apple picks the hook). The intro can't be played without full-track playback. "Before the chorus" plays the preview from 0, "Random spot" seeks inside the 90 s. Every clip fades in (~1.5 s) and fades out at its end, on an answer and on skip; matters most for "Random spot", which lands mid-word. Done with Web Audio (GainNode ramp): iOS Safari ignores <code>audio.volume</code>, and Apple's CORS <code>*</code> lets Web Audio read the stream. The mock plays the real previews (docs/mock/previews.js, 30 of the 31 sample songs) with these fades; songs without a preview fall back to a simulated clip.</p>
   <h2>Song sources</h2>
   <p><b>Card sets</b>: community card lists (artist, title, card year), ~3,000 cards: Essentials 308 (1908–2021), Mega Mix 500, Rock Anthems, Schlager Fest, Sunshine, Cheesy Classics, Party Starters, Crowd Pleasers 226, Screen Hits 154, Christmas Hits 154, Radio Gold 154. Matched once to Apple Music for the preview, scored with the card year.</p>
   <p><b>Categories</b> (Smash Hits, Number ones, Summer, Party, Guilty pleasures, Movie &amp; TV, Christmas, One-hit wonders, Eurovision, Swiss charts, Evergreens) and <b>Genres</b> (General = widest span, Pop, Rock, Schlager &amp; Deutschpop, …): built on one well-known pool, dev token only.</p>

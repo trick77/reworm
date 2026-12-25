@@ -33,7 +33,7 @@ Party mode is the product, training a side feature on the same round engine.
 
 ## Song data
 - Year = the song's INITIAL release year, never a re-release, remaster or compilation date. No trustworthy year
-  → song dropped. Pre-1950 without a card: earliest MusicBrainz recording.
+  → song dropped.
 - Card lists end 2021–2024 (none 2025), so chart songs fill the recent years (`data/charts/`, de/en.wikipedia
   number-one, year-end and UK top-ten pages; hitparade.ch is behind a Cloudflare challenge; Wikipedia 429s ten
   requests back to back). A chart year only bounds the search: year = MusicBrainz first release, Apple agreeing
@@ -45,7 +45,8 @@ Party mode is the product, training a side feature on the same round engine.
 - Rebuild needing FKs off: first line `-- migrate:no-transaction`, then `PRAGMA foreign_keys = OFF; BEGIN; …
   COMMIT; PRAGMA foreign_keys = ON;` (SQLite ignores the pragma inside a transaction, kit runs each file in one).
 - MusicBrainz: 1 req/s, User-Agent `Reworm/<version> ( https://github.com/trick77/reworm )`. Every import HTTP
-  response cached on disk (`data/cache/`, ignored); a cold full import runs ~1 h, a rerun minutes.
+  response cached on disk (`data/cache/`, ignored); a cold full import runs for hours (Apple's 20 req/min sets the pace), a
+  rerun minutes.
 - Hand fixes: `data/overrides.json`, not YAML: go-yaml has 543 stars (2026-11), under the dependency bar.
 - Apple `songs?filter[isrc]` answers max 25 per ISRC, no next/offset (2026-11-03): a hit's original album drowns in
   compilations, so the import also searches the MusicBrainz album by name. Apple back-dates compilation tracks to

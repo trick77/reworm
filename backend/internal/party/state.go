@@ -104,7 +104,7 @@ type ResultState struct {
 	PhotoFinish []PhotoFinish `json:"photoFinish"`
 }
 
-// PhotoFinish is a press that came in within the window after the decisive one (D15).
+// PhotoFinish is a press that came in within the window after the decisive one.
 type PhotoFinish struct {
 	PlayerID string `json:"playerId"`
 	DeltaMs  int64  `json:"deltaMs"`

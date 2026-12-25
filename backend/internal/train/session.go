@@ -85,7 +85,6 @@ type card struct {
 	Avoid int `json:"avoid,omitempty"`
 }
 
-// answer is one answered card.
 type answer struct {
 	CardID   string      `json:"cardId"`
 	SongID   string      `json:"songId"`

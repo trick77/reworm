@@ -12,7 +12,7 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
 `error` only: 400 `malformed request` (body does not parse), 413 `request body too large`, 429 `rate limited` (with
 `Retry-After`).
 
-## Profiles, devices, pairing (D3)
+## Profiles, devices, pairing
 - `GET  /api/me` → `{ profile: {id,name,avatar,admin}, device: {id,label} }` | 401 `unauthorized` (not paired)
 - Every paired-only route answers a device without a profile 401 `unauthorized`, or 401 `setup_pending` while no
   profile exists yet (the setup link below is unused; never carries the token).
@@ -38,8 +38,6 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
   (5 min, single use; alphabet without 0/O/1/I; rate-limited per client address). `url` is absolute only when the
   server has `PUBLIC_FQDN`; otherwise it is the path `/pair/<code>` and the client prefixes its origin and base (never
   built from the request's Host header).
-- The admin profile's only device cannot leave it: deleting it, making a new profile or claiming another profile's
-  code on it → 409 `last_admin` (pair a second device first).
 - `POST /api/pair/claim` `{code, leave?}` → 201 + `/api/me` body, sets the cookie: adds this device to the code's
   profile. A browser already paired drops its old device row (`leave` above; a refusal leaves the code usable). 404
   `invalid_code` (wrong, used or expired). Rate-limited.
@@ -49,12 +47,13 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
 ## Decks
 - `GET /api/decks` → `{ sets: [{id,name,count,from,to}], categories: [{id,name,count}], genres: [{id,name,count}] }`
   (active songs only). Ids are the import's slugs (`essentials`, `mega-mix`, `number-ones`, `pop`, …); names and
-  order come from the backend's list (sets per D13), unknown slugs title-cased after them.
+  order come from the backend's list, unknown slugs title-cased after them.
 - deck selector object used below: `{ sets: [ids], categories: [ids], genres: [ids], from: 1900, to: 2025 }` — songs in
   any listed set ∪ category ∪ genre (all three empty = every song), with a year in [from, to] (defaults 1900 and the
-  current year; at most 100 ids)
+  current year; at most 100 ids). The genre `general` stands for every song: alone it selects them all, beside other
+  ids it is ignored.
 - `GET /api/covers/{songId}?v={version}` → image (server fetches the stored cover_url on first use — Apple `{w}x{h}`
-  at 600x600, or the CAA URL, redirects followed — caches it under `BACKEND_DATA_DIR/covers/`, D4); 404 → UI draws
+  at 600x600, or the CAA URL, redirects followed — caches it under `BACKEND_DATA_DIR/covers/`); 404 → UI draws
   the placeholder (no cover, or the fetch failed). Use the `coverUrl` a reveal sends, never build one: `version`
   names the cover (hash of the URL fetched), so a cover a re-import changes is a new link. With the current version
   `Cache-Control: public, max-age=31536000, immutable`; an old or missing one gets `no-cache`. `ETag` is the
@@ -133,7 +132,7 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
     judgeVotes: { [playerId]: 0|1|2 },       // buzzer: buzzer + one other must agree; tie → rest of room
     judgeEndsAt: null | ms,                  // buzzer: from the reveal on, when the votes so far decide (20 s)
     result: null | { song: {id, artist, title, year, coverUrl}, winnerId, winnerMs, points,
-                     photoFinish: [{ playerId, deltaMs }] }   // D15: later presses within 1 s
+                     photoFinish: [{ playerId, deltaMs }] }   // later presses within 1 s
   },
   nextClip: null | { previewUrl, from, length } }  // prefetch for the stage
 ```
@@ -151,7 +150,7 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
 - `answered` = gave a correct answer (years); `out` = wrong answer this round (years); `late` = joined mid-round,
   plays from the next round.
 
-Rules (D11/D14/D15): years mode — first CORRECT answer scores 1 (+1 if "exact" and right), wrong → that player "out"
+Rules: years mode — first CORRECT answer scores 1 (+1 if "exact" and right), wrong → that player "out"
 for the round (stage shows ✕, never the choice), round ends on first correct / all out / timer. Buzzer — first buzz
 pauses; buzzer + one other press Reveal (a room of one: the buzzer alone), or the 10 s answer window ends → phase
 `judging`, and from here `round.result` already carries the song with `points: 0`, `winnerId: null`; buzzer + one other
