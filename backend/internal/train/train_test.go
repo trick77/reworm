@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/trick77/ship/kit/ratelimit"
+
 	"github.com/trick77/reworm/internal/account"
 	"github.com/trick77/reworm/internal/deck"
 	"github.com/trick77/reworm/internal/engine"
@@ -51,7 +53,7 @@ func newEnv(t *testing.T, previews preview.Source, n int) *env {
 			t.Fatal(err)
 		}
 	}
-	e.acc, err = account.New(account.Options{DB: db, Key: make([]byte, 32), Now: e.clock})
+	e.acc, err = account.New(account.Options{DB: db, Key: make([]byte, 32), ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,11 +200,11 @@ func TestSession_yearsFlow(t *testing.T) {
 	}
 	g = decodeBody[getResponse](t, e.do(http.MethodGet, "/api/train/sessions/"+cr.ID, nil))
 	if g.Card != nil || g.Index != 6 || g.Total != 6 || g.Stats.Correct != 5 || g.Stats.Answered != 6 || g.Stats.Learning != 0 ||
-		g.Stats.BestStreak != 5 || g.Stats.Streak != 5 {
+		g.Stats.Streak != 5 {
 		t.Errorf("done = %+v", g)
 	}
 	sum := decodeBody[summaryJSON](t, e.do(http.MethodGet, "/api/train/sessions/"+cr.ID+"/summary", nil))
-	if sum.Correct != 5 || sum.Total != 6 || sum.XP != g.Stats.XP || sum.BestStreak != 5 || len(sum.Misses) != 1 ||
+	if sum.Correct != 5 || sum.Total != 6 || sum.BestStreak != 5 || len(sum.Misses) != 1 ||
 		sum.Misses[0].Song.ID != first.SongID || *sum.Misses[0].ProposedYear != first.Proposed || sum.Misses[0].Choice != choiceFor(first, false) {
 		t.Errorf("summary = %+v", sum)
 	}
@@ -303,8 +305,8 @@ func TestSession_skipsSongsWithoutPreview(t *testing.T) {
 	e := newEnv(t, &preview.Fake{Missing: map[string]bool{"s0": true, "s1": true}}, 5)
 	cr := decodeBody[createResponse](t, e.do(http.MethodPost, "/api/train/sessions", Config{Length: 3}))
 	g := decodeBody[getResponse](t, e.do(http.MethodGet, "/api/train/sessions/"+cr.ID, nil))
-	if g.Total != 3 || cr.Now != e.clock().UnixMilli() || g.Now != cr.Now {
-		t.Errorf("session = %+v, now %d", g, cr.Now)
+	if g.Total != 3 {
+		t.Errorf("session = %+v", g)
 	}
 	if id := e.songOf(cr.ID, cr.Card.ID).SongID; id == "s0" || id == "s1" {
 		t.Errorf("card without a preview: %s", id)

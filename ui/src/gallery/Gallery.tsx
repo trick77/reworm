@@ -113,7 +113,6 @@ function TrainingDemo() {
         key={card}
         year={years[card % years.length]}
         keyboard
-        choices
         onAnswer={(c) => {
           setLast(c);
           setCard((n) => n + 1);
@@ -255,7 +254,7 @@ export default function Gallery() {
           </Section>
           <Section title="Party pad buttons">
             <AnswerPad variant="pad" onAnswer={() => {}} />
-          </Section>{" "}
+          </Section>
         </div>
       </div>
 
@@ -268,7 +267,6 @@ export default function Gallery() {
               }
               title={s.title}
               artist={s.artist}
-              meta={`Pop · ${s.album}`}
             />
             <Verdict
               result="hit"
@@ -284,7 +282,6 @@ export default function Gallery() {
               cover={<Cover title="Like a Prayer" artist="Madonna" />}
               title="Like a Prayer"
               artist="Madonna"
-              meta="no cover found: the placeholder"
             />
             <Verdict
               result="miss"
@@ -337,7 +334,7 @@ export default function Gallery() {
         <PlayerStrip players={PLAYERS} />
         <div className="cols" style={{ marginTop: 16 }}>
           <div className="col">
-            <Standings players={PLAYERS} winner="Sarah" />
+            <Standings players={PLAYERS} winnerId="sarah" />
           </div>
           <div className="col">
             <Podium players={PLAYERS} />

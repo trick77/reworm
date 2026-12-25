@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useLocation } from "wouter";
 import { useApi, useAsync, useMe } from "../api/context";
 import { player, saveEngine, savePrefetch, type Engine } from "../audio/player";
@@ -14,7 +13,6 @@ export function Settings() {
   const devices = useAsync(me ? "devices" : null, () => api.devices());
   const version = useAsync("version", () => api.version());
   const clip = usePlayer();
-  const [prefetch, setPrefetch] = useState(() => clip.player.prefetching);
 
   // a tap: the fresh elements unlock inside it
   const setEngine = (e: Engine) => {
@@ -23,7 +21,6 @@ export function Settings() {
     saveEngine(e);
   };
   const togglePrefetch = (on: boolean) => {
-    setPrefetch(on);
     player().setPrefetch(on);
     player().unlock();
     savePrefetch(on);
@@ -87,7 +84,7 @@ export function Settings() {
                 </div>
               </div>
               <Toggle
-                on={prefetch}
+                on={clip.player.prefetching}
                 onChange={togglePrefetch}
                 label="Preload the next clip"
               />

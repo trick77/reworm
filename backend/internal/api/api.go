@@ -1,12 +1,10 @@
-// Package api holds what every JSON handler shares: the error body of docs/api.md, request decoding, random ids
-// and the server clock.
+// Package api holds what every JSON handler shares: the error body of docs/api.md, request decoding, random ids.
 package api
 
 import (
 	"crypto/rand"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/trick77/ship/kit/httpx"
 )
@@ -91,6 +89,3 @@ func ID() string {
 	}
 	return string(b)
 }
-
-// Millis is t as the unix milliseconds every API time is.
-func Millis(t time.Time) int64 { return t.UnixMilli() }

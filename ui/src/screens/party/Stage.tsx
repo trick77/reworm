@@ -192,7 +192,7 @@ function VoteChips({
         const p = players.find((x) => x.id === id);
         if (!p) return null;
         return (
-          <span className="vote in" key={id}>
+          <span className="vote" key={id}>
             <Avatar avatar={p.avatar} size={26} alt="" />
             {label(p)}
           </span>

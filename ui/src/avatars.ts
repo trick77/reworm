@@ -17,10 +17,7 @@ export const AVATARS = [
   { key: "jukebox", name: "Jukey", bg: "#e5482f" },
 ] as const;
 
-export type AvatarKey = (typeof AVATARS)[number]["key"];
 export type AvatarInfo = (typeof AVATARS)[number];
-
-export const AVATAR_KEYS: readonly AvatarKey[] = AVATARS.map((a) => a.key);
 
 // avatarInfo falls back to the first avatar for an unknown key (a server value from a newer set).
 export function avatarInfo(key: string): AvatarInfo {

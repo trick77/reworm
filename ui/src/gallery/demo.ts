@@ -4,7 +4,6 @@ import type { Player } from "../components/Players";
 export type DemoSong = {
   title: string;
   artist: string;
-  album: string;
   preview: string;
   art: string;
 };
@@ -16,7 +15,6 @@ export const SONGS: DemoSong[] = [
   {
     title: "Like a Prayer",
     artist: "Madonna",
-    album: "Like a Prayer",
     preview:
       AUDIO +
       "AudioPreview211/v4/0b/23/82/0b238289-52e2-2107-5531-181836267ed2/mzaf_17722571351632165824.plus.aac.ep.m4a",
@@ -27,7 +25,6 @@ export const SONGS: DemoSong[] = [
   {
     title: "Dancing Queen",
     artist: "ABBA",
-    album: "ABBA Gold",
     preview:
       AUDIO +
       "AudioPreview211/v4/9a/c1/a4/9ac1a457-6b2d-91f2-a74a-5e2ee7241d69/mzaf_13444108823547583965.plus.aac.ep.m4a",
@@ -38,7 +35,6 @@ export const SONGS: DemoSong[] = [
   {
     title: "Superstition",
     artist: "Stevie Wonder",
-    album: "Talking Book",
     preview:
       AUDIO +
       "AudioPreview211/v4/59/4b/88/594b880c-4744-0510-775c-73d8b06567e8/mzaf_14770892373808610282.plus.aac.ep.m4a",
@@ -49,7 +45,6 @@ export const SONGS: DemoSong[] = [
   {
     title: "Bohemian Rhapsody",
     artist: "Queen",
-    album: "A Night at the Opera (2011 Remaster)",
     preview:
       AUDIO +
       "AudioPreview221/v4/44/10/de/4410de9b-4b10-c763-baf8-c4911c032248/mzaf_2164995177730538281.plus.aac.ep.m4a",
@@ -60,10 +55,10 @@ export const SONGS: DemoSong[] = [
 ];
 
 export const PLAYERS: Player[] = [
-  { name: "Jan", avatar: "vinyl", score: 6 },
-  { name: "Mia", avatar: "mic", score: 8, out: true },
-  { name: "Luca", avatar: "guitar", score: 5 },
-  { name: "Sarah", avatar: "disco", score: 7 },
-  { name: "Tom", avatar: "drum", score: 3, out: true },
-  { name: "Lea", avatar: "note", score: 4 },
+  { id: "jan", name: "Jan", avatar: "vinyl", score: 6 },
+  { id: "mia", name: "Mia", avatar: "mic", score: 8, out: true },
+  { id: "luca", name: "Luca", avatar: "guitar", score: 5 },
+  { id: "sarah", name: "Sarah", avatar: "disco", score: 7 },
+  { id: "tom", name: "Tom", avatar: "drum", score: 3, out: true },
+  { id: "lea", name: "Lea", avatar: "note", score: 4 },
 ];

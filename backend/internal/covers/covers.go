@@ -56,12 +56,10 @@ type Handler struct {
 	failed  map[string]time.Time // cover version → no fetch before then
 }
 
-// New serves covers cached in dir, fetching with client (nil: a client with a 15 s timeout, following redirects).
-func New(lookup Lookup, dir string, client *http.Client) *Handler {
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-	return &Handler{lookup: lookup, dir: dir, client: client, now: time.Now, failed: map[string]time.Time{}}
+// New serves covers cached in dir, fetching with a 15 s timeout and following redirects.
+func New(lookup Lookup, dir string) *Handler {
+	return &Handler{lookup: lookup, dir: dir, client: &http.Client{Timeout: 15 * time.Second}, now: time.Now,
+		failed: map[string]time.Time{}}
 }
 
 // Mount adds the route.

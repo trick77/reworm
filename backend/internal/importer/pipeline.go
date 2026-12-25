@@ -197,7 +197,7 @@ func (p *Pipeline) resolveAll(ctx context.Context, entries []entry) ([]resolved,
 				mu.Lock()
 				done++
 				if done%100 == 0 || done == len(entries) {
-					p.log().Info("import progress", "done", done, "total", len(entries))
+					p.Log.Info("import progress", "done", done, "total", len(entries))
 				}
 				mu.Unlock()
 			}
@@ -241,7 +241,7 @@ func (p *Pipeline) resolveAll(ctx context.Context, entries []entry) ([]resolved,
 		return nil, fmt.Errorf("%d songs failed (re-run: answers so far are cached): %w", len(all), errors.Join(all[:min(len(all), 10)]...))
 	}
 	if left > 0 {
-		p.log().Warn("songs left out, offline and without a previous entry", "songs", left)
+		p.Log.Warn("songs left out, offline and without a previous entry", "songs", left)
 	}
 	return kept, nil
 }
@@ -280,13 +280,6 @@ func (p *Pipeline) rejudge(ctx context.Context, r *resolved) error {
 		return nil
 	}
 	return p.setTrack(ctx, r, r.track, r.Song.Storefront)
-}
-
-func (p *Pipeline) log() *slog.Logger {
-	if p.Log != nil {
-		return p.Log
-	}
-	return slog.Default()
 }
 
 // resolve finds one song: MusicBrainz recording, Apple track, cover.

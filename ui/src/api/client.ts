@@ -228,9 +228,7 @@ export class HttpApi implements Api {
   room = (code: string) => this.get<RoomState>(room(code));
   joinRoom = (code: string, b: { name: string; avatar: string }) =>
     this.post<{ playerId: string }>(`${room(code)}/join`, b);
-  leaveRoom = async (code: string) => {
-    await this.post(`${room(code)}/leave`);
-  };
+  leaveRoom = (code: string) => this.post(`${room(code)}/leave`);
   roomMe = async (code: string) => {
     try {
       const r = await this.get<{ playerId?: string } | undefined>(
@@ -252,9 +250,8 @@ export class HttpApi implements Api {
     this.post(`${room(code)}/kick`, { playerId });
   roomSettings = (code: string, s: RoomSettings) =>
     this.post(`${room(code)}/settings`, s);
-  answer = async (code: string, r: RoundRef, choice: Choice) => {
-    await this.post(`${room(code)}/answer`, { ...press(r), choice });
-  };
+  answer = (code: string, r: RoundRef, choice: Choice) =>
+    this.post(`${room(code)}/answer`, { ...press(r), choice });
   buzz = (code: string, r: RoundRef) =>
     this.post(`${room(code)}/buzz`, press(r));
   reveal = (code: string, r: RoundRef) =>

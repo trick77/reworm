@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/trick77/ship/kit/auth"
+	"github.com/trick77/ship/kit/ratelimit"
 
 	"github.com/trick77/reworm/internal/store"
 )
@@ -35,7 +36,8 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	e := &env{t: t, now: time.UnixMilli(1_700_000_000_000)}
-	e.svc, err = New(Options{DB: db, Key: make([]byte, 32), PublicURL: "https://reworm.example", Now: e.clock})
+	e.svc, err = New(Options{DB: db, Key: make([]byte, 32), PublicURL: "https://reworm.example",
+		ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
 	}

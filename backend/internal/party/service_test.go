@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/trick77/ship/kit/auth"
+	"github.com/trick77/ship/kit/ratelimit"
 	"github.com/trick77/ship/kit/waittest"
 
 	"github.com/trick77/reworm/internal/account"
@@ -53,12 +54,13 @@ func newEnv(t *testing.T, previews preview.Source) *env {
 	}
 	e := &env{t: t, now: t0, db: db}
 	key := make([]byte, 32)
-	e.acc, err = account.New(account.Options{DB: db, Key: key, Now: e.clock})
+	e.acc, err = account.New(account.Options{DB: db, Key: key, ClientKey: ratelimit.ClientKey(0), Now: e.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.repo = deck.New(db)
-	e.svc, err = New(Options{Accounts: e.acc, Songs: e.repo, Previews: previews, Key: key, Now: e.clock,
+	e.svc, err = New(Options{Accounts: e.acc, Songs: e.repo, Previews: previews, Key: key,
+		ClientKey: ratelimit.ClientKey(0), Now: e.clock,
 		Rand: func() *rand.Rand { return rand.New(rand.NewPCG(7, 8)) }})
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +181,7 @@ func TestHTTP_yearsGame(t *testing.T) {
 		t.Errorf("state names the host: %s", rec.Body)
 	}
 	room, _ := e.svc.room(code)
-	if room.HistoryProfile() == "" {
+	if room.historyProfile == "" {
 		t.Fatal("a paired host's room keeps no history")
 	}
 	// Start's background prefetch publishes the state (reads the round): wait for it before writing.
@@ -239,7 +241,7 @@ func TestHTTP_yearsGame(t *testing.T) {
 		t.Errorf("rematch mid-game = %d", rec.Code)
 	}
 
-	played, err := e.repo.Played(context.Background(), room.HistoryProfile(), t0.Add(-time.Hour))
+	played, err := e.repo.Played(context.Background(), room.historyProfile, t0.Add(-time.Hour))
 	if err != nil || len(played) != 2 {
 		t.Errorf("played history = %v, %v; want the two rounds", played, err)
 	}
@@ -267,8 +269,8 @@ func TestHTTP_hostWithoutProfile(t *testing.T) {
 		t.Fatalf("no host cookie: %v", h.cookies)
 	}
 	room, _ := e.svc.room(code)
-	if room.HistoryProfile() != "" {
-		t.Errorf("history profile = %q, want none", room.HistoryProfile())
+	if room.historyProfile != "" {
+		t.Errorf("history profile = %q, want none", room.historyProfile)
 	}
 	guest := e.browser()
 	if rec := guest.do(http.MethodPost, base+"/join", joinRequest{Name: "Mia", Avatar: "mic"}); rec.Code != http.StatusOK {
@@ -481,7 +483,7 @@ func TestCreate_oneRoomPerHost(t *testing.T) {
 	if rec := h.do(http.MethodGet, "/api/rooms/"+code, nil); rec.Code != http.StatusNotFound {
 		t.Errorf("the host's earlier room = %d, want 404", rec.Code)
 	}
-	if _, err := e.svc.room(other.Code()); err != nil {
+	if _, err := e.svc.room(other.code); err != nil {
 		t.Error("another host's room went")
 	}
 	e.svc.mu.Lock()
@@ -648,14 +650,14 @@ func TestRoomLookups_guessingCodesIsLimited(t *testing.T) {
 func TestSubscribe_perKeyCap(t *testing.T) {
 	r := newTestRoom(t, ModeYears)
 	for i := range maxStreamsPerKey {
-		if _, _, _, ok := r.Subscribe("", "198.51.100.1"); !ok {
+		if _, _, _, ok := r.OpenStream("", "198.51.100.1", ""); !ok {
 			t.Fatalf("stream %d refused", i)
 		}
 	}
-	if _, _, _, ok := r.Subscribe("", "198.51.100.1"); ok {
+	if _, _, _, ok := r.OpenStream("", "198.51.100.1", ""); ok {
 		t.Error("one address took more than its share")
 	}
-	if _, _, _, ok := r.Subscribe("", "198.51.100.2"); !ok {
+	if _, _, _, ok := r.OpenStream("", "198.51.100.2", ""); !ok {
 		t.Error("another address refused")
 	}
 }

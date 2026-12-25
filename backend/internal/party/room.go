@@ -148,7 +148,7 @@ type Room struct {
 	gen        int
 	seq        int64
 	lastActive time.Time
-	// streams counts the open streams per session (Subscribe).
+	// streams counts the open streams per session (OpenStream).
 	streams map[string]int
 	// cuts end a stream by the id its page gave it (Wait's cut): a buffering proxy holds a stream open long after
 	// its page gave up on it, and may never have passed the guest cookie it was opened with.
@@ -230,16 +230,13 @@ func (r *Room) configure(c Config) {
 	r.settings = Settings{Deck: c.Deck, Clip: c.Clip, Difficulty: c.Difficulty}
 }
 
-// Code is the room's join code.
-func (r *Room) Code() string { return r.code }
-
 // --- snapshot and publishing -----------------------------------------------------------------------------------
 
 func millisOrNil(t time.Time) *int64 {
 	if t.IsZero() {
 		return nil
 	}
-	ms := api.Millis(t)
+	ms := t.UnixMilli()
 	return &ms
 }
 
@@ -252,15 +249,17 @@ func clonePtr[T any](p *T) *T {
 	return &v
 }
 
-// cloneResult is a deep copy: a snapshot is marshalled after the lock is gone, while the room goes on changing.
-func cloneResult(res *ResultState) *ResultState {
+// cloneResult is a deep copy of rd's result with its photo finishes, nil without one: a snapshot is marshalled after
+// the lock is gone, while the room goes on changing.
+func cloneResult(rd *round) *ResultState {
+	res := rd.result
 	if res == nil {
 		return nil
 	}
 	c := *res
 	c.Song.Cover = clonePtr(res.Song.Cover)
 	c.WinnerID, c.WinnerMs = clonePtr(res.WinnerID), clonePtr(res.WinnerMs)
-	c.PhotoFinish = append([]PhotoFinish{}, res.PhotoFinish...)
+	c.PhotoFinish = append([]PhotoFinish{}, rd.photo...)
 	return &c
 }
 
@@ -324,7 +323,7 @@ func (r *Room) state() State {
 	set := r.settings
 	set.Deck.Sets, set.Deck.Categories, set.Deck.Genres = slices.Clone(set.Deck.Sets), slices.Clone(set.Deck.Categories),
 		slices.Clone(set.Deck.Genres)
-	s := State{Code: r.code, Seq: r.seq, Now: api.Millis(r.clock()), Mode: r.mode, Phase: r.phase,
+	s := State{Code: r.code, Seq: r.seq, Now: r.clock().UnixMilli(), Mode: r.mode, Phase: r.phase,
 		ToWin: r.toWin, Settings: set, Players: make([]PlayerState, len(r.players))}
 	if r.phase == PhasePaused {
 		s.PausedFrom = r.pausedFrom
@@ -333,9 +332,9 @@ func (r *Room) state() State {
 		s.Players[i] = PlayerState{ID: p.id, Name: p.name, Avatar: p.avatar, Score: p.score, Connected: r.connected(p), State: p.state}
 	}
 	if rd := r.round; rd != nil {
-		rs := &RoundState{N: rd.n, StartedAt: api.Millis(rd.startedAt), EndsAt: api.Millis(rd.endsAt), Clip: rd.pick.clip,
+		rs := &RoundState{N: rd.n, StartedAt: rd.startedAt.UnixMilli(), EndsAt: rd.endsAt.UnixMilli(), Clip: rd.pick.clip,
 			RevealVotes: slices.Clone(rd.reveal), JudgeVotes: map[string]int{}, JudgeEndsAt: millisOrNil(rd.judgeEnds),
-			Result: cloneResult(rd.result)}
+			Result: cloneResult(rd)}
 		if rs.RevealVotes == nil {
 			rs.RevealVotes = []string{}
 		}
@@ -347,7 +346,7 @@ func (r *Room) state() State {
 			rs.ProposedYear = &y
 		}
 		if b := rd.buzz; b != nil {
-			rs.Buzz = &BuzzState{PlayerID: b.playerID, At: api.Millis(b.at), AnswerEndsAt: api.Millis(b.answerEndsAt)}
+			rs.Buzz = &BuzzState{PlayerID: b.playerID, At: b.at.UnixMilli(), AnswerEndsAt: b.answerEndsAt.UnixMilli()}
 		}
 		s.Round = rs
 	}
@@ -381,16 +380,13 @@ func (r *Room) publish() {
 	r.hub.PublishLatest(string(b))
 }
 
-// Subscribe opens a stream for the room on session: a guest session id (the player id it joins as) or a paired
+// OpenStream opens a stream for the room on session: a guest session id (the player id it joins as) or a paired
 // device's deviceSession. The stream counts as the player's connection whenever a player is on that session, also
 // one who joins after the stream opened. It returns the current state as the stream's first event; ok is false
 // when a stream cap is reached.
-func (r *Room) Subscribe(session, key string) (ch <-chan string, cancel func(), first string, ok bool) {
-	return r.OpenStream(session, key, "")
-}
-
-// OpenStream is Subscribe for a stream its page named sid (a random id, "" for none): a Wait from the same address
-// that names it ends the stream (its channel closes) once the page fell back to polling.
+//
+// sid is the random id its page named the stream by, "" for none: a Wait from the same address that names it ends
+// the stream (its channel closes) once the page fell back to polling.
 func (r *Room) OpenStream(session, key, sid string) (ch <-chan string, cancel func(), first string, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -527,12 +523,6 @@ func (r *Room) member(playerID string) error {
 	}
 	return nil
 }
-
-// HostID is the id of the host that created the room.
-func (r *Room) HostID() string { return r.hostID }
-
-// HistoryProfile is the profile whose played history orders the deck, "" for none.
-func (r *Room) HistoryProfile() string { return r.historyProfile }
 
 // Joiner is who joins: a guest by its session id (the player id its cookie carries), or a paired profile from a
 // device.
@@ -1014,13 +1004,9 @@ func (r *Room) Tick(now time.Time) {
 	}
 }
 
+// newResult is the round's result without its photo finishes: those stay in round.photo, cloneResult adds them.
 func (r *Room) newResult() *ResultState {
-	rd := r.round
-	res := &ResultState{Song: rd.pick.song.Reveal(), PhotoFinish: rd.photo}
-	if res.PhotoFinish == nil {
-		res.PhotoFinish = []PhotoFinish{}
-	}
-	return res
+	return &ResultState{Song: r.round.pick.song.Reveal()}
 }
 
 // finish ends the round: winner (nil: nobody) scores points; reaching toWin ends the game.
@@ -1064,9 +1050,6 @@ func (r *Room) inPhotoWindow(now time.Time) bool {
 
 func (r *Room) photo(p *player, now time.Time) {
 	r.round.photo = append(r.round.photo, PhotoFinish{PlayerID: p.id, DeltaMs: now.Sub(r.round.decidedAt).Milliseconds()})
-	if res := r.round.result; res != nil {
-		res.PhotoFinish = r.round.photo
-	}
 }
 
 // Round names the round a press is for: its number and its start (unix ms, 0 from a client that sends none).

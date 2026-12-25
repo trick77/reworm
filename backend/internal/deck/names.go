@@ -22,15 +22,7 @@ var known = []struct{ id, name string }{
 	{"radio-gold", "Radio Gold"},
 
 	{"gen-alpha", "Gen Alpha"},
-	{"smash-hits", "Smash Hits"},
 	{"number-ones", "Number ones"},
-	{"evergreens", "Evergreens (pre-1950)"},
-	{"christmas", "Christmas"},
-	{"movie-tv", "Movie & TV"},
-	{"summer", "Summer hits"},
-	{"party", "Party classics"},
-	{"swiss-charts", "Swiss charts"},
-	{"eurovision", "Eurovision"},
 
 	{"general", "General"},
 	{"pop", "Pop"},

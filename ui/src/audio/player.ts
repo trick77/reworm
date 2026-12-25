@@ -88,11 +88,7 @@ export function silentWav(): string {
 function browserEnv(): AudioEnv {
   return {
     createAudio: () => new Audio(),
-    createContext: () => {
-      const w = window as Window & { webkitAudioContext?: typeof AudioContext };
-      const Ctor = window.AudioContext ?? w.webkitAudioContext;
-      return Ctor ? new Ctor() : null;
-    },
+    createContext: () => (window.AudioContext ? new AudioContext() : null),
     navigator: typeof navigator === "undefined" ? undefined : navigator,
     gestureTarget: typeof window === "undefined" ? undefined : window,
   };
@@ -127,7 +123,6 @@ export class PreviewPlayer {
   private stepT: ReturnType<typeof setInterval> | undefined;
   private tickT: ReturnType<typeof setInterval> | undefined;
   private progressL = new Set<(s: ClipState) => void>();
-  private endL = new Set<() => void>();
 
   constructor(
     opts: { engine?: Engine; prefetch?: boolean; env?: Partial<AudioEnv> } = {},
@@ -135,10 +130,6 @@ export class PreviewPlayer {
     this.env = { ...browserEnv(), ...opts.env };
     this._engine = opts.engine ?? "webaudio";
     this.buffers = opts.prefetch === false ? 1 : 2;
-  }
-
-  get engine(): Engine {
-    return this._engine;
   }
 
   // setEngine switches engines. An element routed into Web Audio stays routed for good, so the switch starts
@@ -213,7 +204,7 @@ export class PreviewPlayer {
     this.srcs[idle] = url;
   }
 
-  // play starts a clip at `from` with a fade in; it fades out into the clip's end and then fires onEnd, once.
+  // play starts a clip at `from` with a fade in; it fades out into the clip's end.
   play(url: string, opts: PlayOptions = {}) {
     this.clearTimers();
     this.fading = false;
@@ -289,7 +280,7 @@ export class PreviewPlayer {
           this.ending = false;
           this.emit();
           this.settleFade();
-          if (ended) this.end();
+          if (ended) this.ended = true;
         },
         seconds * 1000 + STOP_SLACK_MS,
       );
@@ -357,11 +348,6 @@ export class PreviewPlayer {
   onProgress(f: (s: ClipState) => void): () => void {
     this.progressL.add(f);
     return () => this.progressL.delete(f);
-  }
-
-  onEnd(f: () => void): () => void {
-    this.endL.add(f);
-    return () => this.endL.delete(f);
   }
 
   // start plays el with a fade in, from silence unless it takes back a fade out still sounding.
@@ -434,20 +420,13 @@ export class PreviewPlayer {
       this.playing = false;
       this.stopTick();
       this.emit();
-      this.end();
+      this.ended = true;
       return;
     }
     if (Number.isFinite(s.total) && s.pos >= s.total - FADE_OUT) {
       this.ending = true;
       void this.fadeOut(Math.max(0.05, Math.min(FADE_OUT, s.total - s.pos)));
     }
-  }
-
-  // end fires onEnd once per play.
-  private end() {
-    if (this.ended) return;
-    this.ended = true;
-    this.endL.forEach((f) => f());
   }
 
   private emit(s: ClipState = this.state()) {

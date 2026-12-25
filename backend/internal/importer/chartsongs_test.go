@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -212,7 +213,7 @@ func (f errMB) Search(context.Context, string, string, int) ([]musicbrainz.Recor
 // A MusicBrainz failure leaves a chart song out; offline it is the caller's to answer (the previous dataset).
 func TestResolveChart_musicBrainzFailure(t *testing.T) {
 	e := entry{Artist: "Taylor Swift", Title: "Is It Over Now?", Year: 2023, Chart: true}
-	p := &Pipeline{MB: errMB{errors.New("musicbrainz: status 503 after 6 tries")}}
+	p := &Pipeline{MB: errMB{errors.New("musicbrainz: status 503 after 6 tries")}, Log: slog.New(slog.DiscardHandler)}
 	r, err := p.resolveChart(context.Background(), e)
 	if err != nil || !strings.HasPrefix(r.Drop, "MusicBrainz failed: ") {
 		t.Errorf("drop %q, err %v", r.Drop, err)

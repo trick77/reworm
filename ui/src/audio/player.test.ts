@@ -80,11 +80,9 @@ describe("PreviewPlayer, webaudio engine", () => {
     );
   });
 
-  it("fades out into the clip's end, then fires onEnd", async () => {
+  it("fades out into the clip's end, then stops", async () => {
     const { p, audios } = setup();
-    const end = vi.fn();
     const seen: number[] = [];
-    p.onEnd(end);
     p.onProgress((s) => seen.push(s.pos));
     p.play(A, { from: 30, length: 20 });
     const el = audios[0];
@@ -94,22 +92,24 @@ describe("PreviewPlayer, webaudio engine", () => {
     el.currentTime = 49.4; // 19.4 s in: inside the last 0.8 s
     await vi.advanceTimersByTimeAsync(100);
     expect(el.paused).toBe(false);
-    expect(end).not.toHaveBeenCalled();
+    expect(p.state().playing).toBe(true);
     await vi.advanceTimersByTimeAsync(700);
     expect(el.paused).toBe(true);
-    expect(end).toHaveBeenCalledTimes(1);
+    expect(p.state().playing).toBe(false);
   });
 
-  it("fires onEnd when the preview itself runs out", async () => {
+  it("stops when the preview itself runs out; resume replays from the start", async () => {
     const { p, audios } = setup();
-    const end = vi.fn();
-    const off = p.onEnd(end);
-    p.play(A);
-    audios[0].ended = true;
+    p.play(A, { from: 30 });
+    const el = audios[0];
+    el.currentTime = 60;
+    el.ended = true;
     await vi.advanceTimersByTimeAsync(100);
-    expect(end).toHaveBeenCalledTimes(1);
     expect(p.state().playing).toBe(false);
-    off();
+    el.ended = false;
+    p.resume();
+    expect(el.currentTime).toBe(30);
+    expect(p.state().playing).toBe(true);
   });
 
   it("caps the clip at the preview's duration", () => {
@@ -315,8 +315,6 @@ describe("PreviewPlayer, webaudio engine", () => {
 
   it("resume during the fade into the clip's end replays from the start", async () => {
     const { p, audios } = setup();
-    const end = vi.fn();
-    p.onEnd(end);
     p.play(A, { from: 30, length: 20 });
     const el = audios[0];
     el.currentTime = 49.5;
@@ -325,7 +323,6 @@ describe("PreviewPlayer, webaudio engine", () => {
     expect(el.currentTime).toBe(30);
     await vi.advanceTimersByTimeAsync(1000);
     expect(el.paused).toBe(false);
-    expect(end).not.toHaveBeenCalled();
     expect(p.state().playing).toBe(true);
   });
 
@@ -424,25 +421,19 @@ describe("PreviewPlayer, webaudio engine", () => {
     expect(p.state().playing).toBe(true);
   });
 
-  it("resume after the end replays from the start, onEnd once per play", async () => {
+  it("resume after the end replays from the start, and the replay ends too", async () => {
     const { p, audios } = setup();
-    const end = vi.fn();
-    p.onEnd(end);
     p.play(A, { from: 30, length: 20 });
     const el = audios[0];
     el.currentTime = 49.5;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(end).toHaveBeenCalledTimes(1);
-    el.ended = true; // a late tick must not fire it again
-    await vi.advanceTimersByTimeAsync(500);
-    expect(end).toHaveBeenCalledTimes(1);
-    el.ended = false;
+    expect(p.state().playing).toBe(false);
     p.resume();
     expect(el.currentTime).toBe(30);
     expect(p.state()).toMatchObject({ playing: true, total: 20 });
     el.currentTime = 49.5;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(end).toHaveBeenCalledTimes(2);
+    expect(p.state().playing).toBe(false);
   });
 
   it("switching engines releases the elements and starts over", () => {
@@ -453,7 +444,7 @@ describe("PreviewPlayer, webaudio engine", () => {
     p.prefetch(B);
     p.setEngine("webaudio");
     p.setEngine("element");
-    expect(p.engine).toBe("element");
+    expect(p.state().engine).toBe("element");
     for (const el of audios.slice(0, 2)) {
       expect(el.paused).toBe(true);
       expect(el.src).toBe("");
@@ -503,7 +494,7 @@ describe("PreviewPlayer, element engine", () => {
     const f = fakeEnv({ webAudio: false });
     const p = new PreviewPlayer({ engine: "webaudio", env: f.env });
     p.play(A);
-    expect(p.engine).toBe("element");
+    expect(p.state().engine).toBe("element");
     expect(f.audios[0].volume).toBe(0);
   });
 });

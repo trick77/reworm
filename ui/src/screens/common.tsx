@@ -61,26 +61,19 @@ export function Brand({ small }: { small?: boolean }) {
   );
 }
 
-// ScreenHead: back button, centered title, optional right-hand control.
 export function ScreenHead({
   back,
   title,
-  right,
 }: {
-  back?: string;
+  back: string;
   title: ReactNode;
-  right?: ReactNode;
 }) {
   const [, go] = useLocation();
   return (
     <div className="screen-head">
-      {back ? (
-        <IconButton icon="back" label="Back" onClick={() => go(back)} />
-      ) : (
-        <span />
-      )}
+      <IconButton icon="back" label="Back" onClick={() => go(back)} />
       <div className="t">{title}</div>
-      {right ?? <span />}
+      <span />
     </div>
   );
 }
@@ -377,18 +370,10 @@ export function QrCode({
   );
 }
 
-// Ring is the summary's score ring and the decks' mini ring: p (0–1) of the circle in col.
-export function Ring({
-  p,
-  size = 150,
-  stroke = 12,
-  col = "var(--jade)",
-}: {
-  p: number;
-  size?: number;
-  stroke?: number;
-  col?: string;
-}) {
+// Ring is the summary's score ring: p (0–1) of the circle in jade.
+export function Ring({ p }: { p: number }) {
+  const size = 150;
+  const stroke = 12;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -406,7 +391,7 @@ export function Ring({
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={col}
+          stroke="var(--jade)"
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
@@ -451,34 +436,22 @@ export const TIERS = [
   { k: "exact", label: "Spot-on card", r: "exact", col: "var(--hanko)" },
 ] as const;
 
-export const DIFF: Record<
-  Difficulty,
-  { label: string; mix: number[]; desc: string }
-> = {
+const DIFF: Record<Difficulty, { mix: number[]; desc: string }> = {
   easy: {
-    label: "Easy",
     mix: [0.55, 0.25, 0.08, 0.12],
     desc: "Mostly other eras. Learn the decades first.",
   },
   medium: {
-    label: "Medium",
     mix: [0.35, 0.3, 0.2, 0.15],
     desc: "Mostly easy and clear cards, a tight one now and then.",
   },
   hard: {
-    label: "Hard",
     mix: [0.12, 0.28, 0.38, 0.22],
     desc: "Lots of ±1–3. Game-night pressure.",
   },
 };
 
-export function Distrib({
-  difficulty,
-  adapts = true,
-}: {
-  difficulty: Difficulty;
-  adapts?: boolean;
-}) {
+export function Distrib({ difficulty }: { difficulty: Difficulty }) {
   const d = DIFF[difficulty];
   return (
     <>
@@ -503,9 +476,7 @@ export function Distrib({
             {t.r}
           </span>
         ))}
-        {adapts && (
-          <span style={{ color: "var(--faint)" }}>· adapts per card</span>
-        )}
+        <span style={{ color: "var(--faint)" }}>· adapts per card</span>
       </div>
       <div className="sub" style={{ fontSize: 12.5, marginTop: 8 }}>
         {d.desc}

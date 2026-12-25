@@ -49,18 +49,16 @@ export function Cover({
   );
 }
 
-// SongHead is the reveal's top row: cover, title, artist, an optional line under them.
+// SongHead is the reveal's top row: cover, title, artist.
 export function SongHead({
   cover,
   title,
   artist,
-  meta,
   center,
 }: {
   cover: ReactNode;
   title: string;
   artist: string;
-  meta?: ReactNode;
   center?: boolean;
 }) {
   return (
@@ -72,11 +70,6 @@ export function SongHead({
       <div style={{ minWidth: 0, paddingBottom: 4 }}>
         <div className="song-t">{title}</div>
         <div className="song-a">{artist}</div>
-        {meta && (
-          <div className="sub" style={{ fontSize: 12.5, marginTop: 6 }}>
-            {meta}
-          </div>
-        )}
       </div>
     </div>
   );

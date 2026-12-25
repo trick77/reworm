@@ -113,8 +113,7 @@ describe("party: lobby and join", () => {
     await hostRoom(world);
     const api = world.device();
     const refusals: [ApiError, string][] = [
-      [new ApiError(409, "name_taken", "x"), "That name is taken"],
-      [new ApiError(409, "over", "x"), "This game is over."],
+      [new ApiError(400, "invalid_name", "x"), "Pick a name of 1 to 20"],
       [new ApiError(400, "odd", "Something odd"), "Something odd"],
     ];
     let next = 0;

@@ -162,19 +162,18 @@ server; years: other correct answers only; buzzer: all buzzes; < 50 ms shown as 
 "over" (the last result stays in `round`). The song (artist/title/year) is never sent before `result` exists.
 
 ## Training (side feature)
-- `POST /api/train/sessions` `{deck, mode: "years"|"pin", difficulty, clip, length, songIds?}` → 201 `{id, card,
-  now}` (paired device; length 1–50, default 10). Filled to `length` with songs that have a preview; 422
+- `POST /api/train/sessions` `{deck, mode: "years"|"pin", difficulty, clip, length, songIds?}` → 201 `{id, card}`
+  (paired device; length 1–50, default 10). Filled to `length` with songs that have a preview; 422
   `deck_empty` only when none has. `songIds` (≤ 50, e.g. a summary's misses) drills those songs instead of the deck;
   length defaults to their count, unknown ids are skipped.
-- `GET  /api/train/sessions/{id}` → `{id, index, total, card, stats, now}` (resume; `card` null when done; `stats` =
-  `{correct, answered, streak, bestStreak, learning, xp}`; 404 `unknown_session`, also for another profile's)
-- `now` (server unix ms) in create, resume and answer responses, for the client's clock offset.
+- `GET  /api/train/sessions/{id}` → `{id, index, total, card, stats}` (resume; `card` null when done; `stats` =
+  `{correct, answered, streak, learning}`; 404 `unknown_session`, also for another profile's)
 - Training requests should carry `X-Timezone: <IANA zone>` (e.g. `Europe/Zurich`); the daily streak counts days in
   that zone, remembered on the profile (no or an invalid header: the stored zone, else UTC).
 - Create tries at most 3 × length songs for previews (4 at a time).
 - card = `{ id, retry, proposedYear?, clip: {previewUrl, from, length} }` (`proposedYear` in years mode only)
 - `POST /api/train/sessions/{id}/answer` `{cardId, choice? | year?}` → `{correct, tier: "easy"|"clear"|"tight"|"exact",
-  xp, song, next: card|null, nextError: null|"previews_unavailable"|"internal", now}`. The answer is saved before
+  xp, song, next: card|null, nextError: null|"previews_unavailable"|"internal"}`. The answer is saved before
   the next card is readied: when that fails, `next` is null with `nextError` set — GET the session to retry. 409 `wrong_card` (not the current card), 409 `conflict` (answered twice at once).
   Pin mode: right within ±1 year; `tier` is how far the pin was. XP for a right answer: 30 exact, 20 within 2
   years (years mode: of the proposed year; pin: ±1), else 10. A first miss comes back 3 cards later with another year

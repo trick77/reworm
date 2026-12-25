@@ -9,7 +9,7 @@ import {
   type RoomHandlers,
   type RoundRef,
 } from "../api/client";
-import { AVATAR_KEYS } from "../avatars";
+import { AVATARS } from "../avatars";
 import type {
   Card,
   Choice,
@@ -748,7 +748,7 @@ export class FakeWorld {
       best: 0,
       xp: 0,
     });
-    return { id, card: queue[0].card, now: Date.now() };
+    return { id, card: queue[0].card };
   }
 
   trainAnswer(
@@ -815,7 +815,6 @@ export class FakeWorld {
       },
       next: ses.queue[ses.index]?.card ?? null,
       nextError: null,
-      now: Date.now(),
     };
   }
 
@@ -928,7 +927,7 @@ export class FakeApi implements Api {
         return fail(401, "setup_pending", "no profile yet");
       if (!b.name.trim())
         return fail(400, "invalid_name", "a name is 1 to 24 characters");
-      if (!(AVATAR_KEYS as readonly string[]).includes(b.avatar))
+      if (!AVATARS.some((a) => a.key === b.avatar))
         return fail(400, "invalid_avatar", "unknown avatar");
       const id = nextId("p-");
       return this.attach(id, !!b.leave, () =>
@@ -1177,12 +1176,9 @@ export class FakeApi implements Api {
           correct: ses.results.filter((r) => r.ok).length,
           answered: ses.results.length,
           streak: ses.streak,
-          bestStreak: ses.best,
           learning: ses.queue.slice(ses.index).filter((q) => q.card.retry)
             .length,
-          xp: ses.xp,
         },
-        now: Date.now(),
       });
     });
   trainAnswer = (

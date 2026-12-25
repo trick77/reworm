@@ -52,7 +52,7 @@ func TestCover_fetchedOnceThenFromDisk(t *testing.T) {
 		return u, nil
 	}
 	dir := filepath.Join(t.TempDir(), "covers")
-	h := New(lookup, dir, nil)
+	h := New(lookup, dir)
 	for range 2 {
 		rec := get(h, "dq?v="+deck.CoverVersion(stored["dq"]))
 		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" ||
@@ -84,7 +84,7 @@ func TestCover_changedCoverIsFetchedAnew(t *testing.T) {
 	var mu sync.Mutex
 	cover := upstream.URL + "/compilation.jpg"
 	lookup := func(context.Context, string) (string, error) { mu.Lock(); defer mu.Unlock(); return cover, nil }
-	h := New(lookup, filepath.Join(t.TempDir(), "covers"), nil)
+	h := New(lookup, filepath.Join(t.TempDir(), "covers"))
 	oldV := deck.CoverVersion(cover)
 	if rec := get(h, "dq?v="+oldV); !bytes.HasSuffix(rec.Body.Bytes(), []byte("/compilation.jpg")) {
 		t.Fatalf("first cover = %q", rec.Body.Bytes())
@@ -130,7 +130,7 @@ func TestCover_changedCoverIsFetchedAnew(t *testing.T) {
 // covers were named by their version.
 func TestSweep(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "covers")
-	h := New(nil, dir, nil)
+	h := New(nil, dir)
 	if n, err := h.Sweep(nil); n != 0 || err != nil {
 		t.Errorf("no dir: %d, %v", n, err)
 	}
@@ -179,7 +179,7 @@ func TestCover_notFound(t *testing.T) {
 		}
 		return u, nil
 	}
-	h := New(lookup, filepath.Join(t.TempDir(), "covers"), nil)
+	h := New(lookup, filepath.Join(t.TempDir(), "covers"))
 	for _, id := range []string{"unknown", "none", "gone", "html", "big", "bad", "down"} {
 		if rec := get(h, id); rec.Code != http.StatusNotFound {
 			t.Errorf("%s = %d, want 404", id, rec.Code)
@@ -204,7 +204,7 @@ func TestCover_oneFetchAtATimeAndFailuresRemembered(t *testing.T) {
 	}))
 	defer upstream.Close()
 	lookup := func(_ context.Context, id string) (string, error) { return upstream.URL + "/" + id + ".jpg", nil }
-	h := New(lookup, filepath.Join(t.TempDir(), "covers"), nil)
+	h := New(lookup, filepath.Join(t.TempDir(), "covers"))
 	now := time.Unix(1_790_000_000, 0)
 	var mu sync.Mutex
 	h.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
@@ -249,7 +249,7 @@ func TestCover_oneFetchAtATimeAndFailuresRemembered(t *testing.T) {
 }
 
 func TestCover_failuresBounded(t *testing.T) {
-	h := New(nil, t.TempDir(), nil)
+	h := New(nil, t.TempDir())
 	for i := range maxFailures + 1 {
 		h.fail(string(rune(i)), time.Hour)
 	}
@@ -265,7 +265,7 @@ func TestCover_unwritableDir(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := New(func(context.Context, string) (string, error) { return upstream.URL + "/a.jpg", nil }, filepath.Join(file, "covers"), nil)
+	h := New(func(context.Context, string) (string, error) { return upstream.URL + "/a.jpg", nil }, filepath.Join(file, "covers"))
 	if rec := get(h, "dq"); rec.Code != http.StatusOK {
 		t.Errorf("unwritable cache = %d, want the cover anyway", rec.Code)
 	}

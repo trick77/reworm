@@ -242,9 +242,6 @@
   border-radius: 50%;
   display: inline-block;
   line-height: 0;
-  transition: transform 0.15s;
-}
-.avatar-pick.on {
   transform: scale(1.06);
 }
 .avatar-grid {
@@ -988,7 +985,7 @@
   margin-top: 16px;
 }
 
-/* confetti, toast, fade-in */
+/* confetti, fade-in */
 .confetti {
   position: absolute;
   inset: 0;
@@ -1009,21 +1006,6 @@
   to {
     transform: translateY(900px) rotate(540deg);
   }
-}
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: 110px;
-  transform: translateX(-50%);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 9px 14px;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px #000a;
-  white-space: nowrap;
-  z-index: 30;
 }
 .fade-in {
   animation: fi 0.28s ease both;

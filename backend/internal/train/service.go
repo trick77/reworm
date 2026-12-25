@@ -181,8 +181,6 @@ func (s *Service) present(ctx context.Context, st *stored, rng *rand.Rand) (*car
 type createResponse struct {
 	ID   string    `json:"id"`
 	Card *cardJSON `json:"card"`
-	// Now is the server clock (unix ms), for the client's clock offset.
-	Now int64 `json:"now"`
 }
 
 func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request, id account.Identity) {
@@ -236,7 +234,7 @@ func (s *Service) create(ctx context.Context, profile string, cfg Config) (creat
 	}
 	_, err = s.o.DB.ExecContext(ctx, `INSERT INTO train_sessions (id, profile_id, created_at, updated_at, state) VALUES (?, ?, ?, ?, ?)`,
 		st.id, profile, now.UnixMilli(), now.UnixMilli(), string(b))
-	return createResponse{ID: st.id, Card: c, Now: api.Millis(s.o.Now())}, err
+	return createResponse{ID: st.id, Card: c}, err
 }
 
 // Preview scan bounds for a new session: at most scanFactor × length songs are tried, scanWorkers at a time.
@@ -350,12 +348,10 @@ func (s *Service) order(ctx context.Context, profile string, songs []deck.Song, 
 }
 
 type statsJSON struct {
-	Correct    int `json:"correct"`
-	Answered   int `json:"answered"`
-	Streak     int `json:"streak"`
-	BestStreak int `json:"bestStreak"`
-	Learning   int `json:"learning"`
-	XP         int `json:"xp"`
+	Correct  int `json:"correct"`
+	Answered int `json:"answered"`
+	Streak   int `json:"streak"`
+	Learning int `json:"learning"`
 }
 
 type getResponse struct {
@@ -364,7 +360,6 @@ type getResponse struct {
 	Total int       `json:"total"`
 	Card  *cardJSON `json:"card"`
 	Stats statsJSON `json:"stats"`
-	Now   int64     `json:"now"`
 }
 
 func (s *Service) handleGet(w http.ResponseWriter, r *http.Request, id account.Identity) {
@@ -383,8 +378,8 @@ func (s *Service) handleGet(w http.ResponseWriter, r *http.Request, id account.I
 	}
 	ss := st.s
 	httpx.WriteJSON(w, http.StatusOK, getResponse{ID: st.id, Index: ss.Index, Total: len(ss.Queue), Card: c,
-		Stats: statsJSON{Correct: ss.correct(), Answered: len(ss.Answers), Streak: ss.Streak, BestStreak: ss.Best,
-			Learning: ss.learning(), XP: ss.XP}, Now: api.Millis(s.o.Now())})
+		Stats: statsJSON{Correct: ss.correct(), Answered: len(ss.Answers), Streak: ss.Streak,
+			Learning: ss.learning()}})
 }
 
 type answerRequest struct {
@@ -402,7 +397,6 @@ type answerResponse struct {
 	// NextError is set (next is then null) when the answer was saved but the next card could not be readied:
 	// "previews_unavailable" or "internal"; GET the session to retry. Null otherwise.
 	NextError *string `json:"nextError"`
-	Now       int64   `json:"now"`
 }
 
 func (s *Service) handleAnswer(w http.ResponseWriter, r *http.Request, id account.Identity) {
@@ -467,7 +461,7 @@ func (s *Service) answer(ctx context.Context, sessionID, profile string, req ans
 	if err != nil {
 		return answerResponse{}, err
 	}
-	resp := answerResponse{Correct: correct, Tier: tier, XP: xp, Song: song.Reveal(), Now: api.Millis(s.o.Now())}
+	resp := answerResponse{Correct: correct, Tier: tier, XP: xp, Song: song.Reveal()}
 	next, changed, err := s.present(ctx, st, rng)
 	if err == nil && changed {
 		err = store.InTx(ctx, s.o.DB, func(tx *sql.Tx) error { return s.save(ctx, tx, st) })

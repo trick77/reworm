@@ -722,30 +722,6 @@ func TestBest_prefersOriginalThenPlainThenOwnAlbum(t *testing.T) {
 	}
 }
 
-func TestImport_writesTheOverridesTemplate(t *testing.T) {
-	var mbHits atomic.Int32
-	ep := endpoints(services(t, &mbHits, nil))
-	data := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(data, "cards"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(data, "cards", "rock.csv"), []byte("artist,title,year\nQueen,Bohemian Rhapsody,1975\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if code, out := run(t, ep, map[string]string{"BACKEND_CARDS_FILES": "src.csv=Rock", "BACKEND_LASTFM_API_KEY": "unused"},
-		"-data", data, "songs"); code != 0 {
-		t.Fatalf("exit %d\n%s", code, out)
-	}
-	ov, err := loadOverrides(filepath.Join(data, "overrides.json"))
-	if err != nil || len(ov) != 0 {
-		t.Errorf("template: %v, %v", ov, err)
-	}
-	b, _ := os.ReadFile(filepath.Join(data, "overrides.json"))
-	if !bytes.Contains(b, []byte(`"_doc"`)) || !bytes.Contains(b, []byte(`"songs": {}`)) {
-		t.Errorf("template:\n%s", b)
-	}
-}
-
 func TestMain_usageAndConfigErrors(t *testing.T) {
 	ep := Endpoints{}
 	data := t.TempDir()

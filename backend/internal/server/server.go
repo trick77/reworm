@@ -52,8 +52,9 @@ func New(o Options) http.Handler {
 	// Access log outermost, so a panic's line and its 500 carry the request id; the security headers outside
 	// Recover, so the 500 keeps them.
 	return httpx.Chain(root,
-		httpx.AccessLog(nil, httpx.AccessLogOptions{ClientIP: ClientIP(o.TrustedProxies), RoutineLevel: slog.LevelInfo,
-			Path: logPath}),
+		httpx.AccessLog(nil, httpx.AccessLogOptions{
+			ClientIP:     func(r *http.Request) string { return httpx.ClientIP(r, o.TrustedProxies) },
+			RoutineLevel: slog.LevelInfo, Path: logPath}),
 		httpx.SecurityHeaders(csp),
 		httpx.RecoverWith(nil, httpx.RecoverOptions{Path: logPath}),
 		httpx.CrossOrigin,
@@ -77,11 +78,6 @@ func logPath(r *http.Request) string {
 // unlock plays a data: WAV. Without media-src, default-src 'self' blocks both and no clip makes a sound. kit's
 // default has no media-src of its own (a second one would be ignored; the test checks there is one).
 const csp = httpx.DefaultCSP + "; media-src 'self' data: https://" + preview.AudioHost
-
-// ClientIP resolves the caller's address behind trustedProxies proxies, what the access log and rate limits key on.
-func ClientIP(trustedProxies int) func(*http.Request) string {
-	return func(r *http.Request) string { return httpx.ClientIP(r, trustedProxies) }
-}
 
 type versionResponse struct {
 	Version string `json:"version"`

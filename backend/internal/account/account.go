@@ -46,9 +46,6 @@ const PairTTL = 5 * time.Minute
 // seenEvery throttles the last_seen write: a party's requests must not each write the database.
 const seenEvery = 5 * time.Minute
 
-// adminGroup marks the admin's cookie; authorization reads the profile row, the group is informational.
-const adminGroup = "admin"
-
 // CheckName trims a display name and checks it: 1 to MaxName printable characters.
 func CheckName(name string) (string, error) {
 	name = strings.TrimSpace(name)
@@ -109,16 +106,13 @@ type Service struct {
 func New(o Options) (*Service, error) {
 	s, err := auth.NewSessions(auth.SessionConfig{
 		Name: "reworm_device", Key: auth.DeriveKey(hex.EncodeToString(o.Key), "device"), TTL: DeviceTTL,
-		Path: o.BasePath + "/", Secure: o.Secure, KeepGroup: adminGroup,
+		Path: o.BasePath + "/", Secure: o.Secure,
 	})
 	if err != nil {
 		return nil, err
 	}
 	if o.Now == nil {
 		o.Now = time.Now
-	}
-	if o.ClientKey == nil {
-		o.ClientKey = ratelimit.ClientKey(0)
 	}
 	// Pairing and setup: a person types a code now and then; ten tries a minute is plenty and stops guessing.
 	lim := ratelimit.New(ratelimit.Options{Rate: 10.0 / 60, Burst: 10, Now: o.Now})
@@ -221,15 +215,6 @@ func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Identity)) 
 		}
 		h(w, r, id)
 	}
-}
-
-// issue writes the device cookie.
-func (s *Service) issue(w http.ResponseWriter, deviceID string, admin bool) error {
-	c := auth.Claims{Subject: deviceID}
-	if admin {
-		c.Groups = []string{adminGroup}
-	}
-	return s.sessions.Issue(w, c)
 }
 
 // newDevice adds a device for profileID inside tx.

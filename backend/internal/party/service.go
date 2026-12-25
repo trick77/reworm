@@ -119,9 +119,6 @@ func New(o Options) (*Service, error) {
 			return rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())) //nolint:gosec // game randomness, not a secret
 		}
 	}
-	if o.ClientKey == nil {
-		o.ClientKey = ratelimit.ClientKey(0)
-	}
 	// A party shares one address behind the home router: limits per address allow eight phones at once.
 	joinLim := ratelimit.New(ratelimit.Options{Rate: 30.0 / 60, Burst: 30, Now: o.Now})
 	actLim := ratelimit.New(ratelimit.Options{Rate: 10, Burst: 60, Now: o.Now})
@@ -165,8 +162,8 @@ func (s *Service) Tick(now time.Time) {
 			continue
 		}
 		s.mu.Lock()
-		if s.rooms[r.Code()] == r {
-			delete(s.rooms, r.Code())
+		if s.rooms[r.code] == r {
+			delete(s.rooms, r.code)
 		}
 		s.mu.Unlock()
 		r.close()
@@ -197,7 +194,7 @@ func (s *Service) create(hostID, historyProfile string, c Config) (*Room, error)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for code, r := range s.rooms {
-		if r.HostID() == hostID {
+		if r.hostID == hostID {
 			delete(s.rooms, code)
 			r.close()
 		}
@@ -357,19 +354,19 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		api.WriteError(w, r, err)
 		return
 	}
-	if err := s.hosts.Issue(w, auth.Claims{Subject: hostID, Name: room.Code()}); err != nil {
+	if err := s.hosts.Issue(w, auth.Claims{Subject: hostID, Name: room.code}); err != nil {
 		s.drop(room) // nobody could host it
 		api.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, createResponse{Code: room.Code()})
+	httpx.WriteJSON(w, http.StatusCreated, createResponse{Code: room.code})
 }
 
 // drop removes room and ends its streams.
 func (s *Service) drop(room *Room) {
 	s.mu.Lock()
-	if s.rooms[room.Code()] == room {
-		delete(s.rooms, room.Code())
+	if s.rooms[room.code] == room {
+		delete(s.rooms, room.code)
 	}
 	s.mu.Unlock()
 	room.close()
@@ -377,7 +374,7 @@ func (s *Service) drop(room *Room) {
 
 // hostOf is the host id the request acts as in room: its host cookie for this room, else "".
 func (s *Service) hostOf(r *http.Request, room *Room) string {
-	if c, ok := s.hosts.Read(r); ok && c.Name == room.Code() {
+	if c, ok := s.hosts.Read(r); ok && c.Name == room.code {
 		return c.Subject
 	}
 	return ""
@@ -387,10 +384,10 @@ func (s *Service) hostOf(r *http.Request, room *Room) string {
 // past the cookie's 12 h keeps its host.
 func (s *Service) isHost(w http.ResponseWriter, r *http.Request, room *Room) bool {
 	id := s.hostOf(r, room)
-	if id == "" || id != room.HostID() {
+	if id == "" || id != room.hostID {
 		return false
 	}
-	if err := s.hosts.Issue(w, auth.Claims{Subject: id, Name: room.Code()}); err != nil {
+	if err := s.hosts.Issue(w, auth.Claims{Subject: id, Name: room.code}); err != nil {
 		slog.WarnContext(r.Context(), "host cookie not renewed", logging.Err(err))
 	}
 	return true
@@ -412,7 +409,7 @@ func (s *Service) handleState(w http.ResponseWriter, _ *http.Request, room *Room
 // playerID is the player a request acts as in room: its guest cookie for this room, else its paired profile's
 // player; "" for neither.
 func (s *Service) playerID(r *http.Request, room *Room) string {
-	if c, ok := s.guests.Read(r); ok && c.Name == room.Code() {
+	if c, ok := s.guests.Read(r); ok && c.Name == room.code {
 		return c.Subject
 	}
 	if id, err := s.o.Accounts.Identify(r); err == nil {
@@ -428,11 +425,11 @@ func (s *Service) streamSession(w http.ResponseWriter, r *http.Request, room *Ro
 	if id, err := s.o.Accounts.Identify(r); err == nil {
 		return deviceSession(id.DeviceID), nil
 	}
-	if c, ok := s.guests.Read(r); ok && c.Name == room.Code() {
+	if c, ok := s.guests.Read(r); ok && c.Name == room.code {
 		return c.Subject, nil
 	}
 	id := api.ID()
-	return id, s.guests.Issue(w, auth.Claims{Subject: id, Name: room.Code()})
+	return id, s.guests.Issue(w, auth.Claims{Subject: id, Name: room.code})
 }
 
 func (s *Service) handleEvents(w http.ResponseWriter, r *http.Request, room *Room) {
@@ -544,7 +541,7 @@ func (s *Service) handleJoin(w http.ResponseWriter, r *http.Request, room *Room)
 	if err == nil {
 		err = account.CheckAvatar(req.Avatar)
 	}
-	if c, ok := s.guests.Read(r); ok && c.Name == room.Code() {
+	if c, ok := s.guests.Read(r); ok && c.Name == room.code {
 		j.Session = c.Subject
 	}
 	j.Name, j.Avatar = name, req.Avatar
@@ -553,7 +550,7 @@ func (s *Service) handleJoin(w http.ResponseWriter, r *http.Request, room *Room)
 		playerID, err = room.Join(s.o.Now(), j)
 	}
 	if err == nil {
-		err = s.guests.Issue(w, auth.Claims{Subject: playerID, Name: room.Code()})
+		err = s.guests.Issue(w, auth.Claims{Subject: playerID, Name: room.code})
 	}
 	if err != nil {
 		api.WriteError(w, r, err)
@@ -597,7 +594,7 @@ func (s *Service) hostAction(f func(hostCall) error) http.HandlerFunc {
 		}
 		host := ""
 		if s.isHost(w, r, room) {
-			host = room.HostID()
+			host = room.hostID
 		}
 		if err := f(hostCall{room: room, ctx: r.Context(), host: host, body: body}); err != nil {
 			api.WriteError(w, r, err)
@@ -608,14 +605,14 @@ func (s *Service) hostAction(f func(hostCall) error) http.HandlerFunc {
 }
 
 func (s *Service) start(c hostCall) error {
-	song, err := c.room.Start(c.ctx, c.host, s.loader(c.room.HistoryProfile()))
-	s.recordPlayed(c.ctx, c.room.HistoryProfile(), song)
+	song, err := c.room.Start(c.ctx, c.host, s.loader(c.room.historyProfile))
+	s.recordPlayed(c.ctx, c.room.historyProfile, song)
 	return err
 }
 
 func (s *Service) next(c hostCall) error {
 	song, err := c.room.Next(c.ctx, c.host)
-	s.recordPlayed(c.ctx, c.room.HistoryProfile(), song)
+	s.recordPlayed(c.ctx, c.room.historyProfile, song)
 	return err
 }
 

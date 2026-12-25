@@ -139,7 +139,7 @@ describe("YearCard", () => {
           note
         </div>
         <input type="range" aria-label="year" />
-        <YearCard year={1983} onAnswer={onAnswer} keyboard choices />
+        <YearCard year={1983} onAnswer={onAnswer} keyboard />
       </>,
     );
     for (const t of [
@@ -165,7 +165,7 @@ describe("YearCard", () => {
 
   it("submits once for two answers in the same frame", () => {
     const onAnswer = vi.fn();
-    render(<YearCard year={1983} onAnswer={onAnswer} keyboard choices />);
+    render(<YearCard year={1983} onAnswer={onAnswer} keyboard />);
     act(() => {
       fireEvent.keyDown(window, { key: "ArrowLeft" });
       fireEvent.click(screen.getByRole("button", { name: /Later/ }));
@@ -176,9 +176,7 @@ describe("YearCard", () => {
   });
 
   it("shows no key hints without `keyboard`", () => {
-    const { container } = render(
-      <YearCard year={1983} onAnswer={() => {}} choices />,
-    );
+    const { container } = render(<YearCard year={1983} onAnswer={() => {}} />);
     expect(container.querySelectorAll(".kbd")).toHaveLength(0);
   });
 
@@ -192,7 +190,7 @@ describe("YearCard", () => {
 
   it("answers from the button row, which locks while the card flies", () => {
     const onAnswer = vi.fn();
-    render(<YearCard year={1983} onAnswer={onAnswer} choices keyboard />);
+    render(<YearCard year={1983} onAnswer={onAnswer} keyboard />);
     fireEvent.click(screen.getByRole("button", { name: /Spot on/ }));
     expect(screen.getByRole("button", { name: /Later/ })).toBeDisabled();
     act(() => vi.advanceTimersByTime(FLY));
