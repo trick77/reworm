@@ -22,9 +22,6 @@ type Listening interface {
 // them); a song skip names (one an override excludes) is not looked up. Any error fails the run; the cache makes
 // the next one cheap. A refused key (lastfm.ErrKey) stops the run at once: every further request would be refused.
 func (p *Pipeline) tagAll(ctx context.Context, rs []resolved, skip func(id string) bool) error {
-	if p.LastFM == nil {
-		return nil
-	}
 	parent := ctx
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)

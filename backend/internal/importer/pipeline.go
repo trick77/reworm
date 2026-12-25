@@ -42,7 +42,7 @@ type Recordings interface {
 }
 
 // Pipeline resolves card songs against MusicBrainz, Apple and the Cover Art Archive, then Last.fm (listeners,
-// genres; none when LastFM is nil).
+// genres).
 type Pipeline struct {
 	MB      Recordings
 	Apple   Catalog
@@ -700,11 +700,7 @@ const CAAURL = "https://coverartarchive.org"
 // Front returns the group's 500 px front-cover URL when the archive has one (it redirects to the image: 307, or
 // 200), found false on 404.
 func (c *CoverArt) Front(ctx context.Context, groupID string) (string, bool, error) {
-	base := strings.TrimRight(c.BaseURL, "/")
-	if base == "" {
-		base = CAAURL
-	}
-	u := base + "/release-group/" + groupID + "/front-500"
+	u := strings.TrimRight(c.BaseURL, "/") + "/release-group/" + groupID + "/front-500"
 	req, err := http.NewRequestWithContext(ctx, http.MethodHead, u, nil)
 	if err != nil {
 		return "", false, err

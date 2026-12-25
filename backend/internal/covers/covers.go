@@ -132,15 +132,10 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 // fault answers a cover that cannot be served: 404 (the UI draws the record), logged unless it is plainly none.
 func (h *Handler) fault(w http.ResponseWriter, r *http.Request, id string, err error) {
-	if errors.Is(err, deck.ErrNotFound) {
-		err = api.ErrNotFound
-	}
-	var pr *api.Problem
-	if !errors.As(err, &pr) {
+	if !errors.Is(err, deck.ErrNotFound) && !errors.Is(err, api.ErrNotFound) {
 		slog.WarnContext(r.Context(), "cover unavailable", "song", id, logging.Err(err))
-		err = api.ErrNotFound
 	}
-	api.WriteError(w, r, err)
+	api.WriteError(w, r, api.ErrNotFound)
 }
 
 // cover is the cover stored names: from disk, else from upstream.

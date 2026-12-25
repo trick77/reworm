@@ -32,7 +32,7 @@ type overridesFile struct {
 func loadOverrides(path string) (map[string]Override, error) {
 	b, err := os.ReadFile(path) //nolint:gosec // the repo's own data file
 	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]Override{}, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -40,9 +40,6 @@ func loadOverrides(path string) (map[string]Override, error) {
 	var f overridesFile
 	if err := json.Unmarshal(b, &f); err != nil {
 		return nil, fmt.Errorf("overrides: %w", err)
-	}
-	if f.Songs == nil {
-		f.Songs = map[string]Override{}
 	}
 	for id, o := range f.Songs {
 		if o.Year != 0 && !song.ValidYear(o.Year) {

@@ -45,11 +45,7 @@ func warnOffHost(u string) {
 
 func (a applePreviews) lookup(ctx context.Context, s deck.Song) (string, error) {
 	if s.AppleID != "" {
-		sf := s.Storefront
-		if sf == "" {
-			sf = isrcStorefronts[0]
-		}
-		t, found, err := a.catalog.SongByID(ctx, sf, s.AppleID)
+		t, found, err := a.catalog.SongByID(ctx, s.Storefront, s.AppleID)
 		if err != nil {
 			return "", err
 		}

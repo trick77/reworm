@@ -357,11 +357,7 @@ func (r *Room) State(now time.Time) State {
 func (r *Room) publish() {
 	r.seq++
 	r.unsent = false
-	b, err := json.Marshal(r.state())
-	if err != nil {
-		slog.Error("room state not encoded", logging.Err(err)) // plain structs; a programmer error
-		return
-	}
+	b, _ := json.Marshal(r.state()) // plain structs
 	r.hub.PublishLatest(string(b))
 }
 
@@ -457,9 +453,6 @@ func (r *Room) close() { r.hub.Close() }
 // A player who left after the game is no player any more (not in the room, nobody to rejoin as); only the final
 // standings keep them.
 func (r *Room) player(id string) *player {
-	if id == "" {
-		return nil
-	}
 	for _, p := range r.players {
 		if p.id == id && !p.left {
 			return p
@@ -501,7 +494,7 @@ func (r *Room) Member(playerID string) error {
 
 func (r *Room) member(playerID string) error {
 	switch {
-	case playerID != "" && r.banned[playerID]:
+	case r.banned[playerID]:
 		return errKicked
 	case r.player(playerID) == nil:
 		return errNotInRoom
@@ -527,7 +520,7 @@ func (r *Room) Join(now time.Time, j Joiner) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.touch(now)
-	if (j.Session != "" && r.banned[j.Session]) || (j.ProfileID != "" && r.banned[j.ProfileID]) {
+	if r.banned[j.Session] || r.banned[j.ProfileID] {
 		return "", errKicked
 	}
 	for _, p := range r.players {
@@ -671,16 +664,16 @@ func (r *Room) settle(now time.Time) {
 	switch r.phase {
 	case PhasePlaying, PhaseCountdown:
 		if r.mode == ModeYears && !r.anyThinking() {
-			r.finish(now, nil, 0)
+			r.finish(nil, 0)
 		}
 	case PhaseBuzzed, PhaseJudging:
 		switch {
 		case r.player(rd.buzz.playerID) == nil:
-			r.finish(now, nil, 0)
+			r.finish(nil, 0)
 		case r.phase == PhaseBuzzed:
 			r.tryReveal(now)
 		default:
-			r.tryDecide(now, false)
+			r.tryDecide(false)
 		}
 	}
 }
@@ -965,11 +958,11 @@ func (r *Room) advance(now time.Time) bool {
 			r.phase = PhasePlaying
 		case r.phase == PhasePlaying && !now.Before(rd.endsAt):
 			// Nobody got it (years) or nobody buzzed (buzzer): reveal, no points.
-			r.finish(rd.endsAt, nil, 0)
+			r.finish(nil, 0)
 		case r.phase == PhaseBuzzed && !now.Before(rd.buzz.answerEndsAt):
 			r.revealNow(rd.buzz.answerEndsAt)
 		case r.phase == PhaseJudging && !now.Before(rd.judgeEnds):
-			r.tryDecide(rd.judgeEnds, true)
+			r.tryDecide(true)
 		default:
 			return changed
 		}
@@ -995,7 +988,7 @@ func (r *Room) newResult() *ResultState {
 }
 
 // finish ends the round: winner (nil: nobody) scores points; reaching toWin ends the game.
-func (r *Room) finish(now time.Time, winner *player, points int) {
+func (r *Room) finish(winner *player, points int) {
 	rd := r.round
 	if rd.result == nil {
 		rd.result = r.newResult()
@@ -1006,9 +999,6 @@ func (r *Room) finish(now time.Time, winner *player, points int) {
 		return
 	}
 	rd.result.WinnerID, rd.result.WinnerMs = new(winner.id), new(rd.pressMs)
-	if rd.decidedAt.IsZero() {
-		rd.decidedAt = now
-	}
 	winner.score += points
 	if winner.score >= r.toWin {
 		r.phase = PhaseOver
@@ -1106,7 +1096,7 @@ func (r *Room) Answer(now time.Time, playerID string, at Round, choice string) e
 	if !correct {
 		p.state = StateOut
 		if !r.anyThinking() {
-			r.finish(now, nil, 0)
+			r.finish(nil, 0)
 		}
 		r.publish()
 		return nil
@@ -1117,7 +1107,7 @@ func (r *Room) Answer(now time.Time, playerID string, at Round, choice string) e
 	if choice == "exact" {
 		points++
 	}
-	r.finish(now, p, points)
+	r.finish(p, points)
 	r.publish()
 	return nil
 }
@@ -1197,7 +1187,7 @@ func (r *Room) revealNow(now time.Time) {
 func (r *Room) Judge(now time.Time, playerID string, at Round, points int) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	p, now, err := r.press(now, playerID, at, ModeBuzzer)
+	p, _, err := r.press(now, playerID, at, ModeBuzzer)
 	if err != nil {
 		return err
 	}
@@ -1208,7 +1198,7 @@ func (r *Room) Judge(now time.Time, playerID string, at Round, points int) error
 		return errPhase
 	}
 	r.round.judge[p.id] = points
-	r.tryDecide(now, false)
+	r.tryDecide(false)
 	r.publish()
 	return nil
 }
@@ -1216,17 +1206,13 @@ func (r *Room) Judge(now time.Time, playerID string, at Round, points int) error
 // tryDecide settles the judging: the buzzer and one other agreeing decide; failing that, once everyone voted (or
 // the time is up, force) the lower median of the votes does, so the rest of the room breaks a tie. No votes at all
 // score nothing.
-func (r *Room) tryDecide(now time.Time, force bool) {
+func (r *Room) tryDecide(force bool) {
 	rd := r.round
 	buzzer := r.player(rd.buzz.playerID)
 	if b, ok := rd.judge[rd.buzz.playerID]; ok {
-		if len(r.players) == 1 {
-			r.finish(now, buzzer, b)
-			return
-		}
 		for id, v := range rd.judge {
 			if id != rd.buzz.playerID && v == b {
-				r.finish(now, buzzer, b)
+				r.finish(buzzer, b)
 				return
 			}
 		}
@@ -1238,5 +1224,5 @@ func (r *Room) tryDecide(now time.Time, force bool) {
 	if votes := slices.Sorted(maps.Values(rd.judge)); len(votes) > 0 {
 		points = votes[(len(votes)-1)/2]
 	}
-	r.finish(now, buzzer, points)
+	r.finish(buzzer, points)
 }

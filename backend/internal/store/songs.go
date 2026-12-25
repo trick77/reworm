@@ -36,12 +36,8 @@ ON CONFLICT (id) DO UPDATE SET
 			}
 			ids = append(ids, s.ID)
 		}
-		idsJSON, err := json.Marshal(ids)
-		if err != nil {
-			return err
-		}
 		res, err := tx.ExecContext(ctx,
-			`UPDATE songs SET active = 0 WHERE active = 1 AND id NOT IN (SELECT value FROM json_each(?))`, string(idsJSON))
+			`UPDATE songs SET active = 0 WHERE active = 1 AND id NOT IN (SELECT value FROM json_each(?))`, jsonList(ids))
 		if err != nil {
 			return err
 		}

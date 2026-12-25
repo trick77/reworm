@@ -95,9 +95,6 @@ func (t *Transport) Evict(method, rawURL string) error {
 // id is the URL as the cache knows it: the Redact parameters dropped. A URL with none of them stays as it is, not
 // re-encoded, so the keys of existing caches do not move.
 func (t *Transport) id(raw string) string {
-	if len(t.Redact) == 0 {
-		return raw
-	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return raw

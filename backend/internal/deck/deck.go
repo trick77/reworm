@@ -166,10 +166,7 @@ func (r *Repo) Select(ctx context.Context, sel Selector) ([]Song, error) {
 		if len(f.ids) == 0 {
 			continue
 		}
-		ids, err := json.Marshal(f.ids)
-		if err != nil {
-			return nil, err
-		}
+		ids, _ := json.Marshal(f.ids) // a []string always marshals
 		conds = append(conds, `EXISTS (SELECT 1 FROM json_each(`+f.col+`) WHERE value IN (SELECT value FROM json_each(?)))`)
 		args = append(args, string(ids))
 	}
@@ -241,12 +238,7 @@ SELECT 'genres', j.value, count(*), 0, 0 FROM songs s, json_each(s.genres) j WHE
 			d.Sets = append(d.Sets, Set{ID: id, Name: Name(id), Count: n, From: from, To: to})
 		case "categories":
 			d.Categories = append(d.Categories, Group{ID: id, Name: Name(id), Count: n})
-		case "all":
-			d.Genres = append(d.Genres, Group{ID: id, Name: Name(id), Count: n})
 		default:
-			if id == General {
-				continue // a song tagged so by hand: General counts every song already
-			}
 			d.Genres = append(d.Genres, Group{ID: id, Name: Name(id), Count: n})
 		}
 	}
