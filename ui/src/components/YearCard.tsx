@@ -1,12 +1,12 @@
 import {
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { cx } from "../lib/cx";
+import { useKeydown } from "../lib/useKeydown";
 import { AnswerPad, type Choice } from "./AnswerPad";
 
 // A swipe past SWIPE px answers; the card flies off for FLY ms before onAnswer fires (the mock's flashCard).
@@ -23,34 +23,11 @@ type Drag = { dx: number; dy: number };
 
 // Keys on a focused control belong to it (Space presses a button, arrows move through a radio group or a
 // slider); the card's own answer buttons ([data-answer]) are the exception.
-const INTERACTIVE = [
-  "button",
-  "a[href]",
-  "input",
-  "select",
-  "textarea",
-  "summary",
-  "[contenteditable]",
-  "[tabindex]:not([tabindex='-1'])",
-  ...[
-    "button",
-    "radio",
-    "tab",
-    "checkbox",
-    "switch",
-    "slider",
-    "spinbutton",
-    "option",
-    "menuitem",
-    "link",
-    "textbox",
-  ].map((r) => `[role=${r}]`),
-].join(",");
+const INTERACTIVE = "button, a[href], input";
 
 function ownsKeys(t: EventTarget | null): boolean {
   if (!(t instanceof Element)) return false;
   if (t.closest("[data-answer]")) return false;
-  if (t instanceof HTMLElement && t.isContentEditable) return true;
   return t.closest(INTERACTIVE) != null;
 }
 
@@ -90,7 +67,7 @@ export function YearCard({
     timer.current = setTimeout(() => onAnswer(c), FLY);
   };
 
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
+  useKeydown((e) => {
     if (ownsKeys(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
     const c: Choice | null =
       e.key === "ArrowLeft"
@@ -103,14 +80,7 @@ export function YearCard({
     if (!c) return;
     e.preventDefault();
     fly(c);
-  });
-
-  useEffect(() => {
-    if (!keyboard) return;
-    const h = (e: KeyboardEvent) => onKey(e);
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [keyboard]);
+  }, !!keyboard);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (!live) return;

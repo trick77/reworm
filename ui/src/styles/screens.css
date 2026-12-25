@@ -380,7 +380,7 @@
   margin: 14px 0 4px;
 }
 
-/* reveal: source line, actions */
+/* reveal: source line */
 .src {
   display: flex;
   gap: 10px;

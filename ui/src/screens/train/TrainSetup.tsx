@@ -52,29 +52,19 @@ export function TrainSetup() {
   const training = useStartTraining();
   const [tile, setTile] = useState(false);
 
-  if (unpaired)
-    return (
-      <Screen tab="train">
-        <ScreenHead back="/" title="New session" />
-        <GetProfile title="Training needs a profile" />
-      </Screen>
-    );
-  if (meError || decks.error)
-    return (
-      <Screen tab="train">
-        <ScreenHead back="/" title="New session" />
-        <Problem
-          error={(meError ?? decks.error)!}
-          retry={meError ? reload : decks.reload}
-        />
-      </Screen>
-    );
+  const error = meError ?? decks.error;
   // the progress on top is in before the form shows: nothing slides in under a finger (a stats failure is in too)
-  if (!decks.data || (!stats.data && !stats.error))
+  if (unpaired || error || !decks.data || (!stats.data && !stats.error))
     return (
       <Screen tab="train">
         <ScreenHead back="/" title="New session" />
-        <Loading />
+        {unpaired ? (
+          <GetProfile title="Training needs a profile" />
+        ) : error ? (
+          <Problem error={error} retry={meError ? reload : decks.reload} />
+        ) : (
+          <Loading />
+        )}
       </Screen>
     );
 
@@ -205,7 +195,6 @@ export function TrainSetup() {
           </div>
         </div>
       </div>
-      <div style={{ height: 10 }} />
     </Screen>
   );
 }

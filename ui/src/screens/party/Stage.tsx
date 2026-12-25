@@ -1,6 +1,6 @@
 // The stage: the host device (iPad, laptop on the TV) plays each round's clip and shows the round, the
 // result and the final podium. Phones are the pads (Pad.tsx).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useApi } from "../../api/context";
 import type {
@@ -29,10 +29,11 @@ import { Vinyl } from "../../components/Vinyl";
 import { Waveform } from "../../components/Waveform";
 import { YearCard } from "../../components/YearCard";
 import { save } from "../../lib/prefs";
+import { useKeydown } from "../../lib/useKeydown";
 import { useStartedRoom } from "./started";
 import { Brand } from "../common";
 
-// The windows (D11, buzzer rules): 15 s to answer, 10 s to say it after a buzz, 20 s to judge. The
+// The windows (buzzer rules): 15 s to answer, 10 s to say it after a buzz, 20 s to judge. The
 // rings count to the server's deadlines; these are only their full length.
 export const ROUND_S = 15;
 export const ANSWER_S = 10;
@@ -501,8 +502,6 @@ export function Stage({
   const [sound, setSound] = useState(audioUnlocked);
   // ending: the host asked to end the game and confirms it here (no browser dialog: it blocks the page)
   const [ending, setEnding] = useState(false);
-  // stable: EndGame focuses and listens once, not on every room update
-  const stopEnding = useCallback(() => setEnding(false), []);
   const r = s.round;
   const res = r?.result;
   const view = roundView(s);
@@ -603,7 +602,7 @@ export function Stage({
         </div>
       )}
       {host && ending && s.phase !== "over" && (
-        <EndGame code={s.code} onClose={stopEnding} />
+        <EndGame code={s.code} onClose={() => setEnding(false)} />
       )}
     </AppShell>
   );
@@ -615,12 +614,11 @@ function EndGame({ code, onClose }: { code: string; onClose: () => void }) {
   const api = useApi();
   const keep = useRef<HTMLButtonElement>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    keep.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  // once, not on every room update
+  useEffect(() => keep.current?.focus(), []);
+  useKeydown((e) => {
+    if (e.key === "Escape") onClose();
+  });
   return (
     <div
       className="overlay"

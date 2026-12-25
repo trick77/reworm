@@ -10,6 +10,7 @@ import { load, playerKey, save } from "../../lib/prefs";
 import {
   AvatarStrip,
   CodeBoxes,
+  ErrorLine,
   Loading,
   Problem,
   Screen,
@@ -23,7 +24,6 @@ type Guest = { name: string; avatar: string };
 const JOIN_ERRORS: Record<string, string> = {
   room_full: "This game is full (8 players).",
   kicked: "The host removed you from this game.",
-  invalid_name: "Pick a name of 1 to 20 characters.",
   invalid_avatar: "Pick one of the avatars.",
 };
 
@@ -122,11 +122,7 @@ function JoinForm({
         <div className="sub" style={{ fontSize: 12 }}>
           {avatarInfo(avatar).name}
         </div>
-        {error && (
-          <div className="err" role="alert">
-            {error}
-          </div>
-        )}
+        <ErrorLine message={error} />
         <div className="sub" style={{ marginTop: 22, fontSize: 12.5 }}>
           No account needed. Your phone won't play music — the host screen does.
         </div>

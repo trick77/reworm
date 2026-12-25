@@ -1,5 +1,4 @@
-// Pieces shared by the screens: header, brand, loading and error states, the way to a profile (code claim, setup
-// hint), toggle, QR, rings, the year range, the avatar strip and the code boxes.
+// Pieces shared by the screens.
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
@@ -110,6 +109,16 @@ export function Problem({
   );
 }
 
+// ErrorLine: why the last try failed, under the control it belongs to; nothing without a message.
+export function ErrorLine({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <div className="err" role="alert">
+      {message}
+    </div>
+  );
+}
+
 // NARROW: a card alone on a wide screen keeps a readable width, centred.
 const NARROW = { marginTop: 18, maxWidth: 460, marginInline: "auto" };
 
@@ -180,7 +189,7 @@ export function GetProfile({
 
 // useMove runs a call that puts this device on a profile. 409 last_device asks first (ask): this device is the only
 // one of its profile, so going on (run(true)) deletes that profile and its progress.
-function useMove(
+export function useMove(
   call: (leave: boolean) => Promise<void>,
   onDone: () => void,
   wording: (e: ApiError) => string = (e) => e.message,
@@ -258,11 +267,7 @@ export function CreateProfile({ onDone }: { onDone: () => void }) {
       <div style={{ marginTop: 14 }}>
         <AvatarStrip value={avatar} onChange={setAvatar} />
       </div>
-      {m.error && (
-        <div className="err" role="alert">
-          {m.error}
-        </div>
-      )}
+      <ErrorLine message={m.error} />
       {m.ask ? (
         <LeaveConfirm onLeave={() => m.run(true)} onCancel={m.cancel} />
       ) : (
@@ -312,11 +317,7 @@ export function ClaimCode({
         label="Your code"
         onDone={claim}
       />
-      {m.error && (
-        <div className="err" role="alert">
-          {m.error}
-        </div>
-      )}
+      <ErrorLine message={m.error} />
       {m.ask ? (
         <LeaveConfirm onLeave={() => m.run(true)} onCancel={m.cancel} />
       ) : (
@@ -414,15 +415,9 @@ export const accColor = (p: number) =>
 
 // deckLabel names a deck selector: "Essentials + Smash Hits", "All songs · 1960–1989".
 export function deckLabel(deck: Deck, decks?: Decks): string {
-  const names = [
-    ...deck.sets.map((id) => decks?.sets.find((s) => s.id === id)?.name ?? id),
-    ...deck.categories.map(
-      (id) => decks?.categories.find((s) => s.id === id)?.name ?? id,
-    ),
-    ...deck.genres.map(
-      (id) => decks?.genres.find((s) => s.id === id)?.name ?? id,
-    ),
-  ];
+  const names = (["sets", "categories", "genres"] as const).flatMap((k) =>
+    deck[k].map((id) => decks?.[k].find((s) => s.id === id)?.name ?? id),
+  );
   const all = deck.from <= YEAR_MIN && deck.to >= YEAR_MAX;
   const years = all ? "" : ` · ${deck.from}–${deck.to}`;
   return (names.length ? names.join(" + ") : "All songs") + years;
@@ -494,7 +489,6 @@ const PRESETS: [string, number, number][] = [
   ["Recent", 2010, YEAR_MAX],
 ];
 
-// YearRange: two knobs on one track plus the preset chips.
 export function YearRange({
   from,
   to,
@@ -557,7 +551,8 @@ export function YearRange({
   );
 }
 
-// AvatarStrip: the join screen's horizontal picker.
+// AvatarStrip: the picker of the join form and the new-profile card, one scrolling row on a phone, two rows of 6
+// from 560px. The profile page and setup have the larger AvatarPicker.
 export function AvatarStrip({
   value,
   onChange,

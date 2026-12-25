@@ -27,6 +27,7 @@ import {
 } from "../../lib/prefs";
 import {
   deckLabel,
+  ErrorLine,
   Loading,
   Problem,
   QrCode,
@@ -66,7 +67,6 @@ function openRoom(api: Api, decks: Decks): Promise<{ code: string }> {
   return creating;
 }
 
-// Host opens this device's room: anyone hosts, no profile needed (the server's room cookie makes it the host).
 export function Host() {
   const api = useApi();
   const [, go] = useLocation();
@@ -245,7 +245,7 @@ function Lobby({ state, host }: { state: RoomState; host: boolean }) {
               {n >= 8 ? "Full" : "Waiting for more…"} <span>up to 8</span>
             </div>
           </Card>
-          {error && <div className="err">{error.message}</div>}
+          <ErrorLine message={error?.message} />
           {host && (
             <>
               <div className="label">Mode</div>
@@ -362,7 +362,6 @@ function Lobby({ state, host }: { state: RoomState; host: boolean }) {
           )}
         </div>
       </div>
-      <div style={{ height: 8 }} />
     </Screen>
   );
 }

@@ -123,13 +123,8 @@ export const transient = (e: ApiError) =>
   e.status === 0 || e.status === 429 || e.status >= 500;
 
 // timeZone: the IANA zone of this device ("Europe/Zurich"), UTC when the browser can't tell.
-export function timeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
+const timeZone = () =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 const room = (code: string) => `/api/rooms/${encodeURIComponent(code)}`;
 // press is a press body's round: its number and start (the server refuses another game's round of that number)
@@ -511,7 +506,7 @@ export const FROZEN_MS = 2_000;
 
 // streamId names a stream for a later poll to end it: random, so another phone behind the same address cannot
 // guess it.
-export function streamId(): string {
+function streamId(): string {
   const b = new Uint8Array(16);
   crypto.getRandomValues(b);
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");

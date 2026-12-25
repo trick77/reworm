@@ -1,4 +1,4 @@
-// Party mode end to end: the admin's iPad hosts, phones join by the QR's URL and play (D11, D14, D15).
+// Party mode end to end: the admin's iPad hosts, phones join by the QR's URL and play.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import type { RoomState } from "../src/api/types";
 import {

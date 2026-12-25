@@ -1,4 +1,4 @@
-// Profiles (D3): "Add a device" logs a second browser in as the admin's profile; anyone else makes their own on
+// Profiles: "Add a device" logs a second browser in as the admin's profile; anyone else makes their own on
 // the profile page. Profiles are private: no list, no switching.
 import { expect, test, type Page } from "@playwright/test";
 import { closeDevices, device, shot } from "./helpers";

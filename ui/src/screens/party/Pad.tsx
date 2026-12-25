@@ -33,15 +33,8 @@ import {
 } from "./Stage";
 import { useStartedRoom } from "./started";
 
-const ord = (n: number) =>
-  n +
-  (n % 10 === 1 && n !== 11
-    ? "st"
-    : n % 10 === 2 && n !== 12
-      ? "nd"
-      : n % 10 === 3 && n !== 13
-        ? "rd"
-        : "th");
+// ord: a place after the first; 8 players can score, so 9th is the last there is.
+const ord = (n: number) => n + (n === 2 ? "nd" : n === 3 ? "rd" : "th");
 
 // rankOf: 1 + everyone with more points (ties share a place).
 const rankOf = (s: RoomState, id: string) => {

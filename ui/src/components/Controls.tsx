@@ -1,4 +1,3 @@
-// Basic controls from the mock: Card, Button, IconButton, Chip, Segmented, Pill.
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,

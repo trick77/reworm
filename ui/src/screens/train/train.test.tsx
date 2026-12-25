@@ -376,6 +376,22 @@ describe("training", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a decks failure instead of the form, with a retry", async () => {
+    const api = new FakeWorld().device("p-jan");
+    const real = api.decks;
+    let down = true;
+    api.decks = () =>
+      down ? Promise.reject(new ApiError(503, "down", "decks down")) : real();
+    renderApp("/train", api);
+    expect(await screen.findByText("decks down")).toBeInTheDocument();
+    expect(screen.getByText("New session")).toBeInTheDocument();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("button", { name: /Mega Mix/ }),
+    ).toBeInTheDocument();
+  });
+
   it("starts today's round from home, and takes a code on a device without a profile", async () => {
     const world = new FakeWorld();
     const r = renderApp("/", world.device("p-jan"));

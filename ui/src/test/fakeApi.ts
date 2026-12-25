@@ -1,4 +1,4 @@
-// An in-memory server behind the Api interface: rooms with the party rules (D11/D14/D15), training
+// An in-memory server behind the Api interface: rooms with the party rules, training
 // sessions, profiles, devices and pairing. Tests drive screens against it; the dev server's ?fake=1 runs
 // the app on it (window.__fake poses any state). One FakeWorld is the server; each FakeApi is a device.
 import {

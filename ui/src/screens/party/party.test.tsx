@@ -114,7 +114,10 @@ describe("party: lobby and join", () => {
     const api = world.device();
     const refusals: [ApiError, string][] = [
       [new ApiError(409, "room_full", "x"), "This game is full"],
-      [new ApiError(400, "invalid_name", "x"), "Pick a name of 1 to 20"],
+      [
+        new ApiError(400, "invalid_name", "a name is 1 to 24 characters"),
+        "a name is 1 to 24 characters",
+      ],
       [new ApiError(400, "odd", "Something odd"), "Something odd"],
     ];
     let next = 0;
@@ -228,6 +231,17 @@ describe("party: lobby and join", () => {
     expect(
       await p.findByText("The host removed you from this game."),
     ).toBeInTheDocument();
+  });
+
+  it("says why a player could not be removed", async () => {
+    const world = new FakeWorld();
+    const { s, stageApi } = await hostRoom(world);
+    act(() => void world.addPlayer("K7Q4", "Luca", "guitar"));
+    stageApi.kick = () =>
+      Promise.reject(new ApiError(503, "down", "kick down"));
+    fireEvent.click(await s.findByRole("button", { name: "Remove Luca" }));
+    expect(await s.findByRole("alert")).toHaveTextContent("kick down");
+    expect(s.getByText("Players · 1")).toBeInTheDocument();
   });
 
   it("does not open a second room when the hosted one can't be read, and retries", async () => {
@@ -612,6 +626,16 @@ describe("party: ending a game", () => {
     expect(
       await s.findByRole("button", { name: "Keep playing" }),
     ).toHaveFocus();
+    // once: a room update does not take the focus back
+    const end = within(s.getByRole("dialog")).getByRole("button", {
+      name: "End game",
+    });
+    end.focus();
+    act(() => world.set("K7Q4", { toWin: 15 }));
+    await waitFor(() =>
+      expect(s.getByText(/First to/)).toHaveTextContent("First to 15"),
+    );
+    expect(end).toHaveFocus();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(s.queryByRole("dialog")).toBeNull());
 
@@ -721,6 +745,20 @@ describe("party: leaving a game", () => {
         "Mia",
       ),
     );
+  });
+});
+
+describe("party: game over on the pad", () => {
+  it("names the place: 2nd, 3rd, 4th", async () => {
+    const world = new FakeWorld();
+    await hostRoom(world);
+    const { p } = await joinPad(world, "Mia");
+    for (const place of ["2nd", "3rd", "4th"]) {
+      const ahead = world.addPlayer("K7Q4", `Before ${place}`, "guitar");
+      world.room("K7Q4").state.players.find((x) => x.id === ahead)!.score = 10;
+      act(() => world.set("K7Q4", { phase: "over" }));
+      expect(await p.findByText(`You finished ${place}`)).toBeInTheDocument();
+    }
   });
 });
 
