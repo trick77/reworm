@@ -428,15 +428,6 @@ func (s *Service) answer(ctx context.Context, sessionID, profile string, req ans
 	if c == nil || c.ID != req.CardID {
 		return answerResponse{}, errNotCard
 	}
-	if st.s.Config.Mode == ModeYears && c.Proposed == 0 {
-		// Answered before it was ever shown: draw what it would have shown.
-		if _, _, err := s.present(ctx, st, rng); err != nil {
-			return answerResponse{}, err
-		}
-		if c = st.s.current(); c == nil || c.ID != req.CardID {
-			return answerResponse{}, errNotCard
-		}
-	}
 	correct, tier, xp, err := judge(*c, st.s.Config.Mode, req.Choice, req.Year)
 	if err != nil {
 		return answerResponse{}, err

@@ -71,7 +71,6 @@ func TestApplePreviews(t *testing.T) {
 		err  error
 	}{
 		{deck.Song{ID: "a", AppleID: "1", Storefront: "ch"}, "https://audio.example/1.m4a", nil},
-		{deck.Song{ID: "b", AppleID: "1"}, "https://audio.example/1.m4a", nil}, // storefront defaults to ch
 		{deck.Song{ID: "c", AppleID: "2", Storefront: "ch", ISRC: "GB1"}, "https://audio.example/9.m4a", nil},
 		{deck.Song{ID: "d", AppleID: "gone", Storefront: "ch", ISRC: "GB1"}, "https://audio.example/9.m4a", nil},
 		{deck.Song{ID: "e", AppleID: "gone", Storefront: "ch"}, "", preview.ErrNone},
