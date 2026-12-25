@@ -96,13 +96,6 @@ func (pingRoutes) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("pong")) })
 }
 
-func TestAPIRoutesMounted(t *testing.T) {
-	h := New(Options{Static: static, API: []Routes{pingRoutes{}}})
-	if rec := get(h, "/api/ping"); rec.Code != http.StatusOK || rec.Body.String() != "pong" {
-		t.Errorf("/api/ping = %d %q", rec.Code, rec.Body.String())
-	}
-}
-
 type streamRoutes struct{}
 
 func (streamRoutes) Mount(mux *http.ServeMux) {

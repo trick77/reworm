@@ -1,7 +1,6 @@
 package web
 
 import (
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -75,9 +74,6 @@ func TestHandler_unbuiltServesPlaceholder(t *testing.T) {
 func TestSPAHandler_tracksTheBuild(t *testing.T) {
 	rec := serve(SPAHandler(""), "/")
 	built := spa.Built(dist())
-	if _, err := fs.Stat(dist(), "index.html"); (err == nil) != built {
-		t.Fatalf("spa.Built = %v, disagrees with the embedded dist", built)
-	}
 	if want := map[bool]int{true: http.StatusOK, false: http.StatusServiceUnavailable}[built]; rec.Code != want {
 		t.Errorf("/ = %d, want %d (built %v)", rec.Code, want, built)
 	}

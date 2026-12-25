@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/trick77/reworm/internal/song"
@@ -10,11 +9,7 @@ import (
 
 func TestSyncSongs_upsertsAndDeactivatesLeavers(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := openTemp(t)
 
 	first := []song.Song{
 		{ID: "a", MBID: "a", Artist: "ABBA", Title: "Waterloo", Year: 1974, YearSource: song.YearCard, AppleID: "1",
@@ -63,16 +58,12 @@ func TestSyncSongs_upsertsAndDeactivatesLeavers(t *testing.T) {
 
 func TestSyncSongs_badRowRollsBack(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := openTemp(t)
 	if _, err := SyncSongs(ctx, db, []song.Song{{ID: "x", Artist: "A", Title: "T", Year: 1, YearSource: "card"}}); err != nil {
 		t.Fatal(err)
 	}
 	// A trigger refuses y: nothing of the batch is applied, x stays active.
-	_, err = db.ExecContext(ctx, `CREATE TRIGGER no_y BEFORE INSERT ON songs WHEN NEW.id = 'y' BEGIN SELECT RAISE(ABORT, 'no'); END`)
+	_, err := db.ExecContext(ctx, `CREATE TRIGGER no_y BEFORE INSERT ON songs WHEN NEW.id = 'y' BEGIN SELECT RAISE(ABORT, 'no'); END`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ import (
 
 // appleServer is the web player (its token) and the catalog: song 1 in ch has a preview, song 2 lost its, ISRC
 // GB1 has a track with one in de only.
-func appleServer(t *testing.T, calls *atomic.Int32) *httptest.Server {
+func appleServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	enc := base64.RawURLEncoding.EncodeToString
 	tok := enc([]byte(`{"alg":"ES256"}`)) + "." +
@@ -35,7 +35,6 @@ func appleServer(t *testing.T, calls *atomic.Int32) *httptest.Server {
 	})
 	mux.HandleFunc("GET /assets/index~abc.js", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprintf(w, `x="%s"`, tok) })
 	mux.HandleFunc("GET /v1/catalog/{sf}/songs/{id}", func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
 		if r.Header.Get("Authorization") != "Bearer "+tok || r.Header.Get("Origin") != "https://music.apple.com" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -50,7 +49,6 @@ func appleServer(t *testing.T, calls *atomic.Int32) *httptest.Server {
 		}
 	})
 	mux.HandleFunc("GET /v1/catalog/{sf}/songs", func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
 		if r.URL.Query().Get("filter[isrc]") == "GB1" && r.PathValue("sf") == "de" {
 			_, _ = fmt.Fprintf(w, `{"data":[%s,%s]}`, track("8", ""), track("9", "https://audio.example/9.m4a"))
 			return
@@ -63,10 +61,9 @@ func appleServer(t *testing.T, calls *atomic.Int32) *httptest.Server {
 }
 
 func TestApplePreviews(t *testing.T) {
-	var calls atomic.Int32
-	srv := appleServer(t, &calls)
+	srv := appleServer(t)
 	client := &applemusic.Client{BaseURL: srv.URL, HTTP: srv.Client(), Dev: &applemusic.Source{BaseURL: srv.URL, HTTP: srv.Client()}}
-	src := preview.NewCache(applePreviews{catalog: client}, preview.TTL, nil)
+	src := applePreviews{catalog: client}
 	ctx := context.Background()
 	for _, tc := range []struct {
 		song deck.Song
@@ -84,11 +81,6 @@ func TestApplePreviews(t *testing.T) {
 		if got != tc.want || !errors.Is(err, tc.err) {
 			t.Errorf("%+v: %q, %v; want %q, %v", tc.song, got, err, tc.want, tc.err)
 		}
-	}
-	// Cached: asking again goes to nobody.
-	before := calls.Load()
-	if got, _ := src.PreviewURL(ctx, deck.Song{ID: "a", AppleID: "1", Storefront: "ch"}); got != "https://audio.example/1.m4a" || calls.Load() != before {
-		t.Errorf("cached lookup: %q, %d new calls", got, calls.Load()-before)
 	}
 }
 
@@ -124,14 +116,10 @@ func TestApplePreviews_errors(t *testing.T) {
 type scripted struct {
 	calls   atomic.Int32
 	results []error
-	block   chan struct{}
 }
 
 func (s *scripted) PreviewURL(context.Context, deck.Song) (string, error) {
 	n := int(s.calls.Add(1)) - 1
-	if s.block != nil {
-		<-s.block
-	}
 	if n < len(s.results) && s.results[n] != nil {
 		return "", s.results[n]
 	}

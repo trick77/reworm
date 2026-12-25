@@ -3,21 +3,16 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/trick77/reworm/internal/dataset"
 	"github.com/trick77/reworm/internal/song"
-	"github.com/trick77/reworm/internal/store"
+	"github.com/trick77/reworm/internal/store/storetest"
 )
 
 func TestLoadDataset(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "reworm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := storetest.Open(t)
 	count := func() (n int) {
 		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM songs WHERE active = 1`).Scan(&n); err != nil {
 			t.Fatal(err)

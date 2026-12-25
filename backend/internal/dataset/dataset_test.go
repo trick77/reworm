@@ -2,8 +2,11 @@ package dataset
 
 import (
 	"errors"
+	"os"
 	"testing"
 	"testing/fstest"
+
+	"github.com/trick77/reworm/internal/song"
 )
 
 func TestLoad(t *testing.T) {
@@ -21,8 +24,15 @@ func TestLoad(t *testing.T) {
 	if _, err := load(fstest.MapFS{"files/songs.jsonl": {Mode: 0o20000000000}}); err == nil {
 		t.Error("unreadable: no error")
 	}
-	// The real embed: whatever this build carries, it is never a broken file.
-	if _, err := Songs(); err != nil && !errors.Is(err, ErrMissing) {
-		t.Errorf("embedded dataset: %v", err)
+}
+
+// The committed dataset is what a release embeds: a broken line there would stop the server at boot.
+func TestCommittedDatasetDecodes(t *testing.T) {
+	b, err := os.ReadFile("../../../data/songs.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if songs, err := song.Decode(b); err != nil || len(songs) == 0 {
+		t.Errorf("data/songs.jsonl: %d songs, %v", len(songs), err)
 	}
 }

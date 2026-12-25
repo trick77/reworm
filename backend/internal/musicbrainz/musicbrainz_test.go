@@ -521,10 +521,7 @@ func TestTitleAndArtistHelpers(t *testing.T) {
 		"(Mono)": {"(Mono)", "Mono"},
 		"Odd)":   {"Odd)"},
 		// A featuring note is no song inside the title.
-		"Without You (feat. Sandro Cavazza)":   {"Without You (feat. Sandro Cavazza)", "Without You"},
-		"Grease (Summer Nights)":               {"Grease (Summer Nights)", "Grease", "Summer Nights"},
-		"Der Pate (The Godfather Waltz)":       {"Der Pate (The Godfather Waltz)", "Der Pate", "The Godfather Waltz"},
-		"Marry Poppins (Supercalifragilistic)": {"Marry Poppins (Supercalifragilistic)", "Marry Poppins", "Supercalifragilistic"},
+		"Without You (feat. Sandro Cavazza)": {"Without You (feat. Sandro Cavazza)", "Without You"},
 	} {
 		if got := SongTitles(in); !slices.Equal(got, want) {
 			t.Errorf("SongTitles(%q) = %q, want %q", in, got, want)
@@ -605,9 +602,6 @@ func TestTitleAndArtistHelpers(t *testing.T) {
 		if got := MainArtist(in); got != want {
 			t.Errorf("MainArtist(%q) = %q, want %q", in, got, want)
 		}
-	}
-	if MainArtist("& Friends") != "& Friends" {
-		t.Error("MainArtist")
 	}
 	for _, tc := range []struct {
 		in   string

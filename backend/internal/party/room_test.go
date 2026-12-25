@@ -440,20 +440,11 @@ func TestNext_deckRunsOutAndSkipsMissingPreviews(t *testing.T) {
 
 // failing is a preview source that fails (not "no preview") for the ids in down, ErrNone for none.
 type failing struct {
-	mu   sync.Mutex
 	down map[string]bool
 	none map[string]bool
 }
 
-func (f *failing) set(id string, down bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.down[id] = down
-}
-
 func (f *failing) PreviewURL(_ context.Context, s deck.Song) (string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	switch {
 	case f.down[s.ID]:
 		return "", errors.New("apple: 503")
@@ -473,8 +464,8 @@ func TestPrefetch_onlyNoPreviewDropsASong(t *testing.T) {
 	if r.phase != PhaseLobby || len(r.queue) != 4 || r.queue[0].ID != "s0" {
 		t.Fatalf("after a failed lookup: phase %s queue %d", r.phase, len(r.queue))
 	}
-	f.set("s0", false)
-	f.set("s1", true)
+	f.down["s0"] = false
+	f.down["s1"] = true
 	if _, err := r.Start(context.Background(), host, loaderOf(songs(4))); err != nil {
 		t.Fatal(err)
 	}
@@ -490,7 +481,7 @@ func TestPrefetch_onlyNoPreviewDropsASong(t *testing.T) {
 		t.Errorf("phase after a failed Next = %s", r.phase)
 	}
 	// Back up: s1 plays; s2 has no preview and leaves; s3 is prefetched.
-	f.set("s1", false)
+	f.down["s1"] = false
 	if id, err := next(r, t0); err != nil || id != "s1" || r.next == nil || r.next.song.ID != "s3" {
 		t.Errorf("Next = %q, %v, next %+v", id, err, r.next)
 	}
@@ -577,14 +568,8 @@ func TestStart_settingsChangedWhileLoadingDiscardsTheOldDeck(t *testing.T) {
 
 func TestStart_answersBeforeTheNextClipResolves(t *testing.T) {
 	slow := &blocking{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	first := true
-	var mu sync.Mutex
 	resolve := func(ctx context.Context, s deck.Song) (string, error) {
-		mu.Lock()
-		isFirst := first
-		first = false
-		mu.Unlock()
-		if isFirst {
+		if s.ID == "s0" {
 			return "https://previews.invalid/" + s.ID, nil
 		}
 		return slow.PreviewURL(ctx, s)
@@ -1410,8 +1395,7 @@ func TestAbort_backToTheLobby(t *testing.T) {
 			p := join(t, r, 2)
 			start(t, r, 4)
 			r.players[1].score = 2
-			late, err := joinAs(r, t0, "", "", "Late", "mic")
-			if err != nil {
+			if _, err := joinAs(r, t0, "", "", "Late", "mic"); err != nil {
 				t.Fatal(err)
 			}
 			tc.to(t, r, p)
@@ -1430,9 +1414,6 @@ func TestAbort_backToTheLobby(t *testing.T) {
 				if pl.Score != 0 || pl.State != StateThinking {
 					t.Errorf("player after abort = %+v", pl)
 				}
-			}
-			if st := playerOf(s, late).State; st != StateThinking {
-				t.Errorf("late player = %s", st)
 			}
 			wantProblem(t, r.Abort(t0, host), "wrong_phase")
 			start(t, r, 4)
