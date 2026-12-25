@@ -3,6 +3,7 @@ package importer
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"fmt"
 	"os"
 	"strings"
@@ -39,10 +40,5 @@ func readEnvFile(path string) (map[string]string, error) {
 
 // lookupWith is the process environment first, then the file's values.
 func lookupWith(file map[string]string, getenv func(string) string) func(string) string {
-	return func(k string) string {
-		if v := getenv(k); v != "" {
-			return v
-		}
-		return file[k]
-	}
+	return func(k string) string { return cmp.Or(getenv(k), file[k]) }
 }

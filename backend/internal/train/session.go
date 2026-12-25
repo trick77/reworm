@@ -41,12 +41,8 @@ type Config struct {
 
 // Normalize fills the defaults and checks the values.
 func (c *Config) Normalize(thisYear int) error {
-	if c.Mode == "" {
-		c.Mode = ModeYears
-	}
-	if c.Difficulty == "" {
-		c.Difficulty = "medium"
-	}
+	c.Mode = cmp.Or(c.Mode, ModeYears)
+	c.Difficulty = cmp.Or(c.Difficulty, "medium")
 	bad := func(msg string) error { return api.Fail(http.StatusBadRequest, "invalid_settings", msg) }
 	if len(c.SongIDs) > MaxLength {
 		return bad("songIds holds at most 50 songs")

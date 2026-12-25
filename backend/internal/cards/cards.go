@@ -156,14 +156,11 @@ func ParseSource(r io.Reader) ([]Card, error) {
 	}
 }
 
-// snapshotHeader is the committed snapshot's header.
-var snapshotHeader = []string{"artist", "title", "year"}
-
 // Encode writes a snapshot CSV, in source order.
 func Encode(cs []Card) ([]byte, error) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
-	_ = w.Write(snapshotHeader)
+	_ = w.Write([]string{"artist", "title", "year"})
 	for _, c := range cs {
 		y := ""
 		if c.Year != 0 {

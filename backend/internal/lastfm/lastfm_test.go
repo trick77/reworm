@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/trick77/reworm/internal/httpcache"
 )
 
 // dancingQueen is track.getInfo as Last.fm answers it (trimmed, 2026-11-04): listeners a string, tags without counts.
@@ -126,6 +128,30 @@ func TestClient_errorsNeverShowTheKey(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "after 6 tries") {
 		t.Errorf("network error not retried: %v", err)
+	}
+	// Nor does a URL that does not even parse, or a body cut off mid-transfer.
+	c.BaseURL = "http://bad host"
+	if _, _, err = c.Track(context.Background(), "A", "B"); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("bad URL: %v", err)
+	}
+	cut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = fmt.Fprint(w, "{")
+	}))
+	defer cut.Close()
+	c.BaseURL, c.HTTP = cut.URL, cut.Client()
+	if _, _, err = c.Track(context.Background(), "A", "B"); err == nil || strings.Contains(err.Error(), "s3cret") ||
+		!strings.Contains(err.Error(), "lastfm: read: ") {
+		t.Errorf("cut body: %v", err)
+	}
+}
+
+// An offline miss is the caller's to tell apart: at once, no retry.
+func TestClient_offlineMiss(t *testing.T) {
+	c := &Client{BaseURL: "http://lastfm.invalid", Key: "s3cret", HTTP: &http.Client{Transport: httpcache.Offline{}},
+		Sleep: func(context.Context, time.Duration) error { t.Error("retried"); return nil }}
+	if _, err := c.ArtistTags(context.Background(), "A"); !errors.Is(err, httpcache.ErrOffline) || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("offline: %v", err)
 	}
 }
 

@@ -43,16 +43,15 @@ func newTestRoom(t *testing.T, mode string) *Room {
 	if err := c.Normalize(2026); err != nil {
 		t.Fatal(err)
 	}
-	f := &preview.Fake{}
-	return testRoom("K7Q4", host, c, fixed(t0), rand.New(rand.NewPCG(1, 2)), f.PreviewURL)
+	return testRoom("K7Q4", c, &preview.Fake{})
 }
 
 func fixed(t time.Time) func() time.Time { return func() time.Time { return t } }
 
-// testRoom is newRoom without the countdown: the rule tests answer the moment a round starts. TestCountdown
-// covers the countdown itself.
-func testRoom(code, hostID string, c Config, clock func() time.Time, rng *rand.Rand, resolve Resolver) *Room {
-	return newRoom(code, hostID, c, 0, clock, rng, resolve)
+// testRoom is host's room at t0, seeded and without the countdown: the rule tests answer the moment a round starts.
+// TestCountdown covers the countdown itself.
+func testRoom(code string, c Config, previews preview.Source) *Room {
+	return newRoom(code, host, c, 0, fixed(t0), rand.New(rand.NewPCG(1, 2)), previews)
 }
 
 // setClock waits for background prefetches and sets the room's clock to now.
@@ -147,6 +146,9 @@ func TestYears_firstCorrectWinsWithPhotoFinish(t *testing.T) {
 	b, _ := json.Marshal(s)
 	if strings.Contains(string(b), "Artist 0") || strings.Contains(string(b), "Title 0") {
 		t.Fatalf("the song leaked before the result: %s", b)
+	}
+	if !strings.Contains(string(b), `"revealVotes":[],"judgeVotes":{}`) {
+		t.Errorf("no votes are an empty list and object, never null: %s", b)
 	}
 
 	if err := r.Answer(t0.Add(time.Second), p[0], Round{N: 1}, wrong(r)); err != nil {
@@ -414,7 +416,7 @@ func TestNext_deckRunsOutAndSkipsMissingPreviews(t *testing.T) {
 	c := Config{}
 	_ = c.Normalize(2026)
 	f := &preview.Fake{Missing: map[string]bool{"s1": true}}
-	r := testRoom("K7Q4", host, c, fixed(t0), rand.New(rand.NewPCG(1, 2)), f.PreviewURL)
+	r := testRoom("K7Q4", c, f)
 	p := join(t, r, 1)
 	if _, err := r.Start(context.Background(), host, loaderOf(songs(3))); err != nil {
 		t.Fatal(err)
@@ -456,7 +458,7 @@ func (f *failing) PreviewURL(_ context.Context, s deck.Song) (string, error) {
 
 func TestPrefetch_onlyNoPreviewDropsASong(t *testing.T) {
 	f := &failing{down: map[string]bool{"s0": true}, none: map[string]bool{"s2": true}}
-	r := testRoom("K7Q4", host, Config{Mode: ModeYears, ToWin: 10}, fixed(t0), rand.New(rand.NewPCG(1, 2)), f.PreviewURL)
+	r := testRoom("K7Q4", Config{Mode: ModeYears, ToWin: 10}, f)
 	p := join(t, r, 1)
 	// The source is down for the first song: Start fails, the queue keeps it.
 	_, err := r.Start(context.Background(), host, loaderOf(songs(4)))
@@ -509,7 +511,7 @@ func (b *blocking) PreviewURL(ctx context.Context, s deck.Song) (string, error) 
 func TestStart_slowPreviewsHoldNothingUp(t *testing.T) {
 	e := newEnv(t, &preview.Fake{})
 	slow := &blocking{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	busy := testRoom("SLOW", host, Config{Mode: ModeYears, ToWin: 10}, fixed(t0), rand.New(rand.NewPCG(1, 2)), slow.PreviewURL)
+	busy := testRoom("SLOW", Config{Mode: ModeYears, ToWin: 10}, slow)
 	join(t, busy, 1)
 	other, err := e.svc.create(host, "", Config{Mode: ModeYears, ToWin: 10})
 	if err != nil {
@@ -566,15 +568,19 @@ func TestStart_settingsChangedWhileLoadingDiscardsTheOldDeck(t *testing.T) {
 	}
 }
 
+// firstFree is blocking for every song but s0.
+type firstFree struct{ *blocking }
+
+func (f firstFree) PreviewURL(ctx context.Context, s deck.Song) (string, error) {
+	if s.ID == "s0" {
+		return "https://previews.invalid/" + s.ID, nil
+	}
+	return f.blocking.PreviewURL(ctx, s)
+}
+
 func TestStart_answersBeforeTheNextClipResolves(t *testing.T) {
 	slow := &blocking{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	resolve := func(ctx context.Context, s deck.Song) (string, error) {
-		if s.ID == "s0" {
-			return "https://previews.invalid/" + s.ID, nil
-		}
-		return slow.PreviewURL(ctx, s)
-	}
-	r := testRoom("K7Q4", host, Config{Mode: ModeYears, ToWin: 3}, fixed(t0), rand.New(rand.NewPCG(1, 2)), resolve)
+	r := testRoom("K7Q4", Config{Mode: ModeYears, ToWin: 3}, firstFree{slow})
 	join(t, r, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	if _, err := r.Start(ctx, host, loaderOf(songs(3))); err != nil {
@@ -663,7 +669,7 @@ func TestStart_refusals(t *testing.T) {
 	_, err = r.Start(ctx, host, loaderOf(songs(2)))
 	wantProblem(t, err, "wrong_phase")
 
-	none := testRoom("ABCD", host, Config{Mode: ModeYears}, fixed(t0), rand.New(rand.NewPCG(1, 2)), nil)
+	none := testRoom("ABCD", Config{Mode: ModeYears}, nil)
 	join(t, none, 1)
 	_, err = none.Start(ctx, host, loaderOf(songs(2)))
 	wantProblem(t, err, "previews_unavailable")
@@ -1456,7 +1462,7 @@ func TestAbort_whileNextResolves(t *testing.T) {
 	}
 	slow := &blocking{entered: make(chan struct{}, 1), release: make(chan struct{})}
 	r.mu.Lock()
-	r.next, r.resolve = nil, slow.PreviewURL
+	r.next, r.previews = nil, slow
 	r.mu.Unlock()
 	done := make(chan error, 1)
 	go func() { _, err := r.Next(context.Background(), host); done <- err }()

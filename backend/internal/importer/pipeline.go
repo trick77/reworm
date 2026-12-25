@@ -1,10 +1,12 @@
 package importer
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -116,13 +118,9 @@ func collect(sets []cards.Set, rows []charts.Row) ([]entry, map[string]*setStats
 				e = &entry{Artist: c.Artist, Title: c.Title, Year: c.Year}
 				byKey[k] = e
 			}
-			if !slices.Contains(e.Years, c.Year) {
-				e.Years = append(e.Years, c.Year)
-			}
+			e.Years = union(e.Years, []int{c.Year})
 			e.Year = min(e.Year, c.Year)
-			if !slices.Contains(e.Sets, set.Slug) {
-				e.Sets = append(e.Sets, set.Slug)
-			}
+			e.Sets = union(e.Sets, []string{set.Slug})
 		}
 	}
 	chartStatsByYear := map[int]*chartStats{}
@@ -143,26 +141,13 @@ func collect(sets []cards.Set, rows []charts.Row) ([]entry, map[string]*setStats
 			st.OnCard++
 			continue
 		}
-		if !slices.Contains(e.Years, row.Year) {
-			e.Years = append(e.Years, row.Year)
-		}
+		e.Years = union(e.Years, []int{row.Year})
 		e.Year = min(e.Year, row.Year)
-		if !slices.Contains(e.Sources, row.Source) {
-			e.Sources = append(e.Sources, row.Source)
-		}
+		e.Sources = union(e.Sources, []string{row.Source})
 	}
-	keys := make([]string, 0, len(byKey))
-	for k := range byKey {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	out := make([]entry, 0, len(keys))
-	for _, k := range keys {
-		e := byKey[k]
-		slices.Sort(e.Years)
-		slices.Sort(e.Sets)
-		slices.Sort(e.Sources)
-		out = append(out, *e)
+	out := make([]entry, 0, len(byKey))
+	for _, k := range slices.Sorted(maps.Keys(byKey)) {
+		out = append(out, *byKey[k])
 	}
 	return out, stats, chartStatsByYear
 }
@@ -601,30 +586,13 @@ func best(songs []applemusic.Song, m musicbrainz.Match, e entry, keep func(apple
 	// By the card title only: "Layla (Live)" asks for the live one.
 	plain := func(s applemusic.Song) bool { return !musicbrainz.Version(s.Album, e.Title) }
 	slices.SortFunc(cands, func(a, b applemusic.Song) int {
-		if pa, pb := plainTake(a, e), plainTake(b, e); pa != pb {
-			if pa {
-				return -1
-			}
-			return 1
-		}
-		oa, ob := onOriginal(a, m, e.Year), onOriginal(b, m, e.Year)
-		switch {
-		case oa && !ob:
-			return -1
-		case ob && !oa:
-			return 1
-		}
-		if pa, pb := plain(a), plain(b); pa != pb {
-			if pa {
-				return -1
-			}
-			return 1
-		}
-		if sa, sb := ownAlbum(a), ownAlbum(b); sa != sb {
-			if sa {
-				return -1
-			}
-			return 1
+		if c := cmp.Or(
+			trueFirst(plainTake(a, e), plainTake(b, e)),
+			trueFirst(onOriginal(a, m, e.Year), onOriginal(b, m, e.Year)),
+			trueFirst(plain(a), plain(b)),
+			trueFirst(ownAlbum(a), ownAlbum(b)),
+		); c != 0 {
+			return c
 		}
 		if c := strings.Compare(a.ReleaseDate, b.ReleaseDate); c != 0 && a.ReleaseDate != "" && b.ReleaseDate != "" {
 			return c
@@ -632,6 +600,17 @@ func best(songs []applemusic.Song, m musicbrainz.Match, e entry, keep func(apple
 		return strings.Compare(a.ID, b.ID)
 	})
 	return cands[0], true
+}
+
+// trueFirst compares two answers for a sort: true before false.
+func trueFirst(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return -1
+	}
+	return 1
 }
 
 // recordingIs is what names the version the song is: the card title ("Layla (Live)") and the matched recording's
@@ -693,18 +672,8 @@ func merge(rs []resolved) (out []resolved, merged []string) {
 			continue
 		}
 		merged = append(merged, fmt.Sprintf("| %s | %s | %s | %s |", cell(r.Artist), cell(r.Title), cell(o.Artist), cell(o.Title)))
-		for _, s := range r.Song.Sets {
-			if !slices.Contains(o.Song.Sets, s) {
-				o.Song.Sets = append(o.Song.Sets, s)
-			}
-		}
-		slices.Sort(o.Song.Sets)
-		for _, y := range r.Years {
-			if !slices.Contains(o.Years, y) {
-				o.Years = append(o.Years, y)
-			}
-		}
-		slices.Sort(o.Years)
+		o.Song.Sets = union(o.Song.Sets, r.Song.Sets)
+		o.Years = union(o.Years, r.Years)
 		o.Song.Year = min(o.Song.Year, r.Song.Year)
 		o.Year = o.Song.Year
 	}
@@ -712,15 +681,10 @@ func merge(rs []resolved) (out []resolved, merged []string) {
 }
 
 // union is a and b without repeats, sorted.
-func union(a, b []string) []string {
-	out := slices.Clone(a)
-	for _, s := range b {
-		if !slices.Contains(out, s) {
-			out = append(out, s)
-		}
-	}
+func union[T cmp.Ordered](a, b []T) []T {
+	out := slices.Concat(a, b)
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // CoverArt checks the Cover Art Archive for a release group's front cover.

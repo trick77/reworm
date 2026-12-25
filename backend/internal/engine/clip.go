@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -27,12 +28,8 @@ type ClipSettings struct {
 
 // Normalize fills the defaults and checks the values.
 func (c *ClipSettings) Normalize() error {
-	if c.Length == 0 {
-		c.Length = DefaultClip
-	}
-	if c.Start == "" {
-		c.Start = "chorus"
-	}
+	c.Length = cmp.Or(c.Length, DefaultClip)
+	c.Start = cmp.Or(c.Start, "chorus")
 	if c.Length < MinClip || c.Length > MaxClip {
 		return fmt.Errorf("clip length %d outside %d–%d s", c.Length, MinClip, MaxClip)
 	}

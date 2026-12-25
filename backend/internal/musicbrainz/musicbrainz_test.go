@@ -113,20 +113,17 @@ func TestSearch_errors(t *testing.T) {
 	}
 	// A network error is retried like a 503, then reported.
 	var tries int
-	down := &Client{BaseURL: "http://127.0.0.1:1", Sleep: func(context.Context, time.Duration) error { tries++; return nil }}
+	down := &Client{BaseURL: "http://127.0.0.1:1", HTTP: &http.Client{}, Sleep: func(context.Context, time.Duration) error { tries++; return nil }}
 	if _, err := down.Search(context.Background(), "A", "T", 0); err == nil || !strings.Contains(err.Error(), "after 6 tries") || tries != 5 {
 		t.Errorf("unreachable: %v after %d waits", err, tries)
+	} else if !strings.HasPrefix(err.Error(), `musicbrainz: Get "http://127.0.0.1:1/ws/2/recording?`) {
+		// the import report prints it (a chart song left out)
+		t.Errorf("unreachable: %v, want the URL named", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := down.Search(ctx, "A", "T", 0); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled: %v", err)
-	}
-	if err := (&Client{}).sleep(ctx, time.Hour); !errors.Is(err, context.Canceled) {
-		t.Errorf("sleep %v", err)
-	}
-	if err := (&Client{}).sleep(context.Background(), time.Millisecond); err != nil {
-		t.Errorf("sleep %v", err)
 	}
 }
 

@@ -243,6 +243,32 @@ func TestMerge_cardBeatsChartAndChartSpellingsJoin(t *testing.T) {
 	}
 }
 
+// Two card spellings of one recording, in several sets and years: the lists come out joined, sorted and without
+// repeats, in the entry and the song alike.
+func TestCollectAndMerge_joinSetsAndYearsSorted(t *testing.T) {
+	card := func(artist string, year int) cards.Card { return cards.Card{Artist: artist, Title: "T", Year: year} }
+	es, _, _ := collect([]cards.Set{
+		{Slug: "rock", Cards: []cards.Card{card("A & B", 1991), card("A & B", 1990), card("A & B", 1991)}},
+		{Slug: "best-of", Cards: []cards.Card{card("A & B", 1990)}},
+		{Slug: "nineties", Cards: []cards.Card{card("A feat. B", 1989), card("A feat. B", 1991)}},
+		{Slug: "eighties", Cards: []cards.Card{card("A feat. B", 1989)}},
+	}, nil)
+	if len(es) != 2 || !slices.Equal(es[0].Years, []int{1990, 1991}) || !slices.Equal(es[0].Sets, []string{"best-of", "rock"}) ||
+		!slices.Equal(es[1].Years, []int{1989, 1991}) || !slices.Equal(es[1].Sets, []string{"eighties", "nineties"}) {
+		t.Fatalf("collected %+v", es)
+	}
+	rs := make([]resolved, len(es))
+	for i, e := range es {
+		rs[i] = resolved{entry: e, Song: song.Song{ID: "ab", Year: e.Year, Sets: e.Sets}}
+	}
+	out, merged := merge(rs)
+	if len(out) != 1 || len(merged) != 1 || out[0].Song.Year != 1989 || out[0].Year != 1989 ||
+		!slices.Equal(out[0].Years, []int{1989, 1990, 1991}) ||
+		!slices.Equal(out[0].Song.Sets, []string{"best-of", "eighties", "nineties", "rock"}) {
+		t.Errorf("merged %+v, %q", out, merged)
+	}
+}
+
 func TestWithoutTwins_foldsChartSpellingsOfOneSong(t *testing.T) {
 	huntrx := musicbrainz.Match{Recording: musicbrainz.Recording{Artists: []string{"HUNTR/X", "EJAE"}}}
 	golden := func(id, artist string, chart bool, src string) resolved {

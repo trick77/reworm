@@ -170,12 +170,7 @@ func (s *Service) Identify(r *http.Request) (Identity, error) {
 	if !ok {
 		return Identity{}, api.ErrUnauthorized
 	}
-	var id Identity
-	var seen int64
-	err := s.db.QueryRowContext(r.Context(), `
-SELECT d.id, d.label, d.last_seen, p.id, p.name, p.avatar, p.admin
-FROM devices d JOIN profiles p ON p.id = d.profile_id WHERE d.id = ?`, c.Subject).
-		Scan(&id.DeviceID, &id.DeviceLabel, &seen, &id.ProfileID, &id.Name, &id.Avatar, &id.Admin)
+	id, seen, err := s.identity(r.Context(), c.Subject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Identity{}, api.ErrUnauthorized
 	}

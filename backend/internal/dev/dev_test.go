@@ -216,10 +216,20 @@ func TestLoadSongs_refusesABadFixture(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Open(t)
 	dir := t.TempDir()
+	good := filepath.Join(dir, "good")
+	if err := os.WriteFile(good, []byte(`{"id":"fixture-good","artist":"A","title":"T","year":1990}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadSongs(ctx, db, good); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
-		"garbled":   `{"id":`,
-		"no year":   `{"id":"fixture-a","artist":"A","title":"T"}`,
-		"no prefix": `{"id":"a","artist":"A","title":"T","year":1990}`,
+		"garbled":       `{"id":`,
+		"no year":       `{"id":"fixture-a","artist":"A","title":"T"}`,
+		"negative year": `{"id":"fixture-a","artist":"A","title":"T","year":-1}`,
+		"no prefix":     `{"id":"a","artist":"A","title":"T","year":1990}`,
+		"prefix later": "{\"id\":\"fixture-a\",\"artist\":\"A\",\"title\":\"T\",\"year\":1990}\n" +
+			"{\"id\":\"mbid-1\",\"artist\":\"A\",\"title\":\"T\",\"year\":1990}",
 		"twice": "{\"id\":\"fixture-a\",\"artist\":\"A\",\"title\":\"T\",\"year\":1990}\n" +
 			"{\"id\":\"fixture-a\",\"artist\":\"A\",\"title\":\"T\",\"year\":1990}",
 		"empty": "\n\n",
@@ -228,11 +238,47 @@ func TestLoadSongs_refusesABadFixture(t *testing.T) {
 		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := LoadSongs(ctx, db, file); err == nil {
-			t.Errorf("%s: no error", name)
+		if _, err := LoadSongs(ctx, db, file); err == nil || !strings.Contains(err.Error(), file) {
+			t.Errorf("%s: %v, want an error naming the file", name, err)
 		}
 	}
 	if _, err := LoadSongs(ctx, db, filepath.Join(dir, "missing")); err == nil {
 		t.Error("missing file: no error")
+	}
+	// refused before any write: the song list is still the good fixture's
+	got, err := deck.New(db).Select(ctx, deck.Selector{From: 1900, To: 2100})
+	if err != nil || len(got) != 1 || got[0].ID != "fixture-good" {
+		t.Errorf("after the refusals = %+v, %v", got, err)
+	}
+	if _, err := deck.New(db).Get(ctx, "fixture-a"); !errors.Is(err, deck.ErrNotFound) {
+		t.Errorf("a refused fixture's song was written: %v", err)
+	}
+}
+
+// The e2e run's own fixture: every song active, the columns it names filled, those it does not name NULL.
+func TestLoadSongs_e2eFixture(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Open(t)
+	n, err := LoadSongs(ctx, db, "../../../ui/e2e/fixtures/songs.jsonl")
+	if err != nil || n == 0 {
+		t.Fatalf("LoadSongs = %d, %v", n, err)
+	}
+	var rows int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM songs WHERE active = 1 AND year_source = 'fixture'
+AND coalesce(mbid, isrc, apple_id, storefront, apple_album, cover_url, cover_source) IS NULL`).Scan(&rows); err != nil || rows != n {
+		t.Errorf("rows as the fixture names them = %d of %d, %v", rows, n, err)
+	}
+	var artist, title, sets, cats, genres string
+	var year int
+	if err := db.QueryRowContext(ctx, `SELECT artist, title, year, sets, categories, genres FROM songs WHERE id = 'fixture-queen'`).
+		Scan(&artist, &title, &year, &sets, &cats, &genres); err != nil {
+		t.Fatal(err)
+	}
+	if artist != "ABBA" || title != "Dancing Queen" || year != 1976 || sets != `["essentials"]` || cats != `["number-ones"]` ||
+		genres != `["pop"]` {
+		t.Errorf("fixture-queen = %s, %s, %d, %s, %s, %s", artist, title, year, sets, cats, genres)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT categories FROM songs WHERE id = 'fixture-twist'`).Scan(&cats); err != nil || cats != "[]" {
+		t.Errorf("unnamed categories = %q, %v, want []", cats, err)
 	}
 }

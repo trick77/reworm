@@ -652,6 +652,20 @@ func TestLabel(t *testing.T) {
 	}
 }
 
+func TestIdentify_lastSeenThrottled(t *testing.T) {
+	e := newEnv(t)
+	b := e.browser("Mac")
+	e.setup(b)
+	paired := e.clock().UnixMilli()
+	for _, tc := range []struct{ advance, want time.Duration }{{seenEvery - time.Millisecond, 0}, {time.Millisecond, seenEvery}} {
+		e.advance(tc.advance)
+		ds := decode[[]deviceListJSON](t, b.do(http.MethodGet, "/api/devices", nil))
+		if len(ds) != 1 || ds[0].LastSeen != paired+tc.want.Milliseconds() {
+			t.Errorf("devices = %+v, want last seen %v after pairing", ds, tc.want)
+		}
+	}
+}
+
 func TestIdentify_dbError(t *testing.T) {
 	e := newEnv(t)
 	b := e.browser("Mac")
