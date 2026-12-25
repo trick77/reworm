@@ -317,7 +317,6 @@ function SongCol({
             key={song.id}
             title={song.title}
             artist={song.artist}
-            album={song.title}
             src={song.coverUrl}
             flip
           />

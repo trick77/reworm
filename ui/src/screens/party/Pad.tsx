@@ -136,7 +136,6 @@ function SongCard({ res }: { res: RoundResult }) {
       <Cover
         title={s.title}
         artist={s.artist}
-        album={s.title}
         src={s.coverUrl}
         size={56}
         mini

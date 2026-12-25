@@ -9,7 +9,6 @@ export function Cover({
   src,
   title,
   artist,
-  album,
   size,
   mini,
   flip,
@@ -17,7 +16,6 @@ export function Cover({
   src?: string | null;
   title: string;
   artist: string;
-  album: string;
   size?: number;
   mini?: boolean;
   flip?: boolean;
@@ -25,14 +23,12 @@ export function Cover({
   const [failed, setFailed] = useState<string | null>(null);
   const dims = size ? { width: size, height: size } : undefined;
   const cls = cx("cover", mini && "mini", flip && "flip");
-  // only the last bracket group goes ("(2011 Remaster)"), never a title's own "(What's the Story)"
-  const albumName = album.replace(/\s*\([^()]*\)$/, "");
   if (src && src !== failed) {
     return (
       <div className={cx(cls, "img")} style={dims}>
         <img
           src={withBase(src)}
-          alt={`${albumName} by ${artist}`}
+          alt={`${title} by ${artist}`}
           onError={() => setFailed(src)}
         />
       </div>
@@ -43,12 +39,12 @@ export function Cover({
       className={cls}
       style={{ ...dims, background: artGradient(title + artist) }}
       role="img"
-      aria-label={`${albumName} by ${artist}`}
+      aria-label={`${title} by ${artist}`}
       data-placeholder=""
     >
       <div className="disc" />
       <div className="ca">{artist}</div>
-      <div className="cb">{albumName}</div>
+      <div className="cb">{title}</div>
     </div>
   );
 }

@@ -243,52 +243,24 @@ describe("Vinyl, Waveform, ClipTime", () => {
 
 describe("Cover", () => {
   it("shows the image, and the placeholder when it fails", () => {
-    render(
-      <Cover
-        title="Hey"
-        artist="ABBA"
-        album="Arrival"
-        src="/c.jpg"
-        size={100}
-      />,
-    );
-    const img = screen.getByRole("img", { name: "Arrival by ABBA" });
+    render(<Cover title="Fernando" artist="ABBA" src="/c.jpg" size={100} />);
+    const img = screen.getByRole("img", { name: "Fernando by ABBA" });
     expect(img.tagName).toBe("IMG");
     fireEvent.error(img);
-    const ph = screen.getByRole("img", { name: "Arrival by ABBA" });
+    const ph = screen.getByRole("img", { name: "Fernando by ABBA" });
     expect(ph.tagName).toBe("DIV");
     expect(ph).toHaveAttribute("data-placeholder");
     expect(ph).toHaveStyle({ width: "100px" });
   });
 
-  it("draws the record sleeve without a cover, remaster suffix dropped", () => {
-    render(
-      <Cover
-        title="Bohemian Rhapsody"
-        artist="Queen"
-        album="A Night at the Opera (2011 Remaster)"
-        mini
-      />,
-    );
+  it("draws the record sleeve without a cover, the title in full", () => {
+    render(<Cover title="Blue (Da Ba Dee)" artist="Eiffel 65" mini />);
     const ph = screen.getByRole("img", {
-      name: "A Night at the Opera by Queen",
+      name: "Blue (Da Ba Dee) by Eiffel 65",
     });
     expect(ph).toHaveClass("cover", "mini");
     expect(ph.style.background).toContain("linear-gradient");
-    expect(screen.getByText("A Night at the Opera")).toHaveClass("cb");
-  });
-
-  it("drops only the album's last bracket group", () => {
-    render(
-      <Cover
-        title="Wonderwall"
-        artist="Oasis"
-        album="(What's the Story) Morning Glory? (Remastered)"
-      />,
-    );
-    expect(screen.getByText("(What's the Story) Morning Glory?")).toHaveClass(
-      "cb",
-    );
+    expect(screen.getByText("Blue (Da Ba Dee)")).toHaveClass("cb");
   });
 
   it("SongHead lines up cover, title, artist and meta", () => {

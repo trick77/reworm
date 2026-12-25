@@ -588,22 +588,6 @@
 }
 
 /* countdown ring, timer bar */
-@keyframes drain {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: var(--c);
-  }
-}
-@keyframes drainw {
-  from {
-    width: 100%;
-  }
-  to {
-    width: 0;
-  }
-}
 .countdown {
   position: relative;
   flex: none;
@@ -611,11 +595,6 @@
 .countdown svg {
   transform: rotate(-90deg);
   display: block;
-}
-.countdown .bar {
-  animation-name: drain;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
 }
 .countdown .sec {
   position: absolute;
@@ -626,10 +605,6 @@
 }
 .countdown .bar-live {
   transition: stroke-dashoffset 0.25s linear;
-}
-.paused,
-.paused * {
-  animation-play-state: paused !important;
 }
 .tbar {
   height: 8px;
@@ -643,12 +618,6 @@
   height: 100%;
   background: var(--gold);
   border-radius: 9px;
-  animation-name: drainw;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-.tbar.live i {
-  animation: none;
   transition: width 0.25s linear;
 }
 

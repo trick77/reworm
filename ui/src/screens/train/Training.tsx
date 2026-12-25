@@ -227,7 +227,6 @@ function Reveal({ a, streak }: { a: Answered; streak: number }) {
               key={s.id}
               title={s.title}
               artist={s.artist}
-              album={s.title}
               src={s.coverUrl}
               flip
             />
@@ -419,7 +418,6 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
                       <Cover
                         title={m.song.title}
                         artist={m.song.artist}
-                        album={m.song.title}
                         src={m.song.coverUrl}
                         size={42}
                         mini
