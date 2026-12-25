@@ -3,6 +3,7 @@
 package deck
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -71,12 +72,8 @@ type Selector struct {
 
 // Normalize fills the year range (1900 to thisYear) and checks it.
 func (s *Selector) Normalize(thisYear int) error {
-	if s.From == 0 {
-		s.From = 1900
-	}
-	if s.To == 0 {
-		s.To = thisYear
-	}
+	s.From = cmp.Or(s.From, 1900)
+	s.To = cmp.Or(s.To, thisYear)
 	if s.Sets == nil {
 		s.Sets = []string{}
 	}

@@ -126,12 +126,7 @@ func (r report) markdown() []byte {
 	}
 
 	w("\n## Sets\n\n| set | cards | no year | songs | MusicBrainz | Apple preview |\n|---|---:|---:|---:|---:|---:|\n")
-	slugs := make([]string, 0, len(r.sets))
-	for s := range r.sets {
-		slugs = append(slugs, s)
-	}
-	slices.Sort(slugs)
-	for _, slug := range slugs {
+	for _, slug := range slices.Sorted(maps.Keys(r.sets)) {
 		st, n := r.sets[slug], bySet[slug]
 		w("| %s | %d | %d | %d | %d | %d |\n", slug, st.Cards, st.NoYear, n.songs, n.mb, n.preview)
 	}
@@ -197,12 +192,7 @@ func (r report) markdown() []byte {
 	// candidate needs about the 10th percentile of the card songs of its genre.
 	w("\n## Genres (Last.fm listeners of the songs Last.fm knows)\n\n| genre | songs | on Last.fm | p10 | p50 |\n" +
 		"|---|---:|---:|---:|---:|\n")
-	genreIDs := make([]string, 0, len(genreSongs))
-	for g := range genreSongs {
-		genreIDs = append(genreIDs, g)
-	}
-	slices.Sort(genreIDs)
-	for _, g := range genreIDs {
+	for _, g := range slices.Sorted(maps.Keys(genreSongs)) {
 		ls := byGenre[g]
 		w("| %s | %d | %d | %d | %d |\n", g, genreSongs[g], len(ls), percentile(ls, 10), percentile(ls, 50))
 	}

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/trick77/ship/kit/httpx"
 )
@@ -70,9 +71,7 @@ const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 // Code is n random symbols of the code alphabet (pairing and room codes).
 func Code(n int) string {
 	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		panic(err) // a broken entropy source must not hand out guessable codes
-	}
+	_, _ = rand.Read(b) // never an error: a broken entropy source crashes the program, so no guessable codes
 	for i := range b {
 		b[i] = codeAlphabet[b[i]&31]
 	}
@@ -80,12 +79,4 @@ func Code(n int) string {
 }
 
 // ID is a random identifier for a row or a player: 16 lower-case symbols, 80 bits.
-func ID() string {
-	b := []byte(Code(16))
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + ('a' - 'A')
-		}
-	}
-	return string(b)
-}
+func ID() string { return strings.ToLower(Code(16)) }

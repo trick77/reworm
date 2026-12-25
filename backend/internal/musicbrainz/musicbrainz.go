@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -17,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/trick77/ship/kit/run"
 
 	"github.com/trick77/reworm/internal/httpcache"
 	"github.com/trick77/reworm/internal/song"
@@ -35,7 +32,7 @@ const (
 	tries       = 6
 )
 
-// Client searches recordings. BaseURL defaults to BaseURL; HTTP to a 30 s client.
+// Client searches recordings; BaseURL and HTTP are required.
 type Client struct {
 	BaseURL   string
 	HTTP      *http.Client
@@ -143,12 +140,8 @@ func (c *Client) searchPage(ctx context.Context, query string, offset int) ([]Re
 	if offset > 0 {
 		q.Set("offset", strconv.Itoa(offset))
 	}
-	base := strings.TrimRight(c.BaseURL, "/")
-	if base == "" {
-		base = BaseURL
-	}
 	var sb searchBody
-	if err := c.get(ctx, base+"/ws/2/recording?"+q.Encode(), &sb); err != nil {
+	if err := c.get(ctx, strings.TrimRight(c.BaseURL, "/")+"/ws/2/recording?"+q.Encode(), &sb); err != nil {
 		return nil, 0, err
 	}
 	out := make([]Recording, 0, len(sb.Recordings))
@@ -179,7 +172,10 @@ func (c *Client) searchPage(ctx context.Context, query string, offset int) ([]Re
 func (c *Client) get(ctx context.Context, u string, out any) error {
 	wait := 2 * time.Second
 	for attempt := 1; ; attempt++ {
-		status, body, err := c.once(ctx, u)
+		status, body, err := httpcache.Get(ctx, c.HTTP, c.UserAgent, u, maxBody)
+		if err != nil {
+			err = fmt.Errorf("musicbrainz: %w", err)
+		}
 		var retry error
 		switch {
 		case errors.Is(err, httpcache.ErrOffline):
@@ -208,45 +204,11 @@ func (c *Client) get(ctx context.Context, u string, out any) error {
 		if attempt >= tries {
 			return fmt.Errorf("%w after %d tries", retry, attempt)
 		}
-		if err := c.sleep(ctx, wait); err != nil {
+		if err := httpcache.Sleep(ctx, c.Sleep, wait); err != nil {
 			return err
 		}
 		wait *= 2
 	}
-}
-
-// once is one GET: status and body, or the transport's error.
-func (c *Client) once(ctx context.Context, u string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return 0, nil, err
-	}
-	req.Header.Set("User-Agent", c.UserAgent)
-	req.Header.Set("Accept", "application/json")
-	client := c.HTTP
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, fmt.Errorf("musicbrainz: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	if err != nil {
-		return 0, nil, fmt.Errorf("musicbrainz: read: %w", err)
-	}
-	return resp.StatusCode, body, nil
-}
-
-func (c *Client) sleep(ctx context.Context, d time.Duration) error {
-	if c.Sleep != nil {
-		return c.Sleep(ctx, d)
-	}
-	if !run.Sleep(ctx, d) {
-		return ctx.Err()
-	}
-	return nil
 }
 
 // escape makes s safe inside a Lucene phrase.

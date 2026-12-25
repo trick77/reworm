@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,10 +81,7 @@ func (p *Pipeline) applyOverrides(ctx context.Context, rs []resolved, ov map[str
 			r.Song.Genres = withSetGenres(o.Genres, r.Song.Sets)
 		}
 		if o.AppleID != "" {
-			sf := o.Storefront
-			if sf == "" {
-				sf = storefronts[0]
-			}
+			sf := cmp.Or(o.Storefront, storefronts[0])
 			t, found, err := p.Apple.SongByID(ctx, sf, o.AppleID)
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("override %s: %w", r.Song.ID, err)

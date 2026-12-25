@@ -9,14 +9,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/trick77/ship/kit/run"
 
 	"github.com/trick77/reworm/internal/httpcache"
 )
@@ -48,7 +45,7 @@ const (
 // ErrKey wraps an answer that refuses the key (4, 10, 26): every further request would be refused alike.
 var ErrKey = errors.New("lastfm: the API key is refused")
 
-// Client reads Last.fm. BaseURL defaults to BaseURL; HTTP to a 30 s client.
+// Client reads Last.fm; BaseURL and HTTP are required.
 type Client struct {
 	BaseURL   string
 	Key       string
@@ -182,11 +179,7 @@ func (c *Client) call(ctx context.Context, q url.Values, out any) (bool, error) 
 	q.Set("autocorrect", "1")
 	q.Set("format", "json")
 	q.Set(KeyParam, c.Key)
-	base := strings.TrimRight(c.BaseURL, "/")
-	if base == "" {
-		base = BaseURL
-	}
-	u := base + "/2.0/?" + q.Encode()
+	u := strings.TrimRight(c.BaseURL, "/") + "/2.0/?" + q.Encode()
 	method := q.Get("method")
 	evict := func(cause error) error {
 		if c.Evict != nil {
@@ -242,7 +235,7 @@ func (c *Client) call(ctx context.Context, q url.Values, out any) (bool, error) 
 		if attempt >= tries {
 			return false, fmt.Errorf("%w after %d tries", retry, attempt)
 		}
-		if err := c.sleep(ctx, wait); err != nil {
+		if err := httpcache.Sleep(ctx, c.Sleep, wait); err != nil {
 			return false, err
 		}
 		wait *= 2
@@ -255,17 +248,7 @@ func transient(code int) bool {
 
 // once is one GET: status and body, or the transport's error, never naming the URL (it carries the key).
 func (c *Client) once(ctx context.Context, u string) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return 0, nil, errors.New("lastfm: bad request")
-	}
-	req.Header.Set("User-Agent", c.UserAgent)
-	req.Header.Set("Accept", "application/json")
-	client := c.HTTP
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
-	}
-	resp, err := client.Do(req)
+	status, body, err := httpcache.Get(ctx, c.HTTP, c.UserAgent, u, maxBody)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
@@ -273,20 +256,5 @@ func (c *Client) once(ctx context.Context, u string) (int, []byte, error) {
 		}
 		return 0, nil, fmt.Errorf("lastfm: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	if err != nil {
-		return 0, nil, fmt.Errorf("lastfm: read: %w", err)
-	}
-	return resp.StatusCode, body, nil
-}
-
-func (c *Client) sleep(ctx context.Context, d time.Duration) error {
-	if c.Sleep != nil {
-		return c.Sleep(ctx, d)
-	}
-	if !run.Sleep(ctx, d) {
-		return ctx.Err()
-	}
-	return nil
+	return status, body, nil
 }

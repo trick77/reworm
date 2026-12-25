@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -151,22 +153,14 @@ func (s *Service) Run(ctx context.Context) {
 // (its idle time is atomic, its tick skips a locked room).
 func (s *Service) Tick(now time.Time) {
 	s.mu.Lock()
-	rooms := make([]*Room, 0, len(s.rooms))
-	for _, r := range s.rooms {
-		rooms = append(rooms, r)
-	}
+	rooms := slices.Collect(maps.Values(s.rooms))
 	s.mu.Unlock()
 	for _, r := range rooms {
 		if now.Sub(r.idleSince()) < IdleTTL {
 			r.Tick(now)
 			continue
 		}
-		s.mu.Lock()
-		if s.rooms[r.code] == r {
-			delete(s.rooms, r.code)
-		}
-		s.mu.Unlock()
-		r.close()
+		s.drop(r)
 	}
 }
 
@@ -177,13 +171,6 @@ func (s *Service) Close() {
 	for _, r := range s.rooms {
 		r.close()
 	}
-}
-
-func (s *Service) resolver() Resolver {
-	if s.o.Previews == nil {
-		return nil
-	}
-	return s.o.Previews.PreviewURL
 }
 
 // create adds a room for hostID under a fresh code; historyProfile ("" for none) orders its deck. One room per
@@ -206,7 +193,7 @@ func (s *Service) create(hostID, historyProfile string, c Config) (*Room, error)
 	for s.rooms[code] != nil {
 		code = api.Code(4)
 	}
-	r := newRoom(code, hostID, c, s.countdown, s.o.Now, s.o.Rand(), s.resolver())
+	r := newRoom(code, hostID, c, s.countdown, s.o.Now, s.o.Rand(), s.o.Previews)
 	r.historyProfile = historyProfile
 	s.rooms[code] = r
 	return r, nil
@@ -306,7 +293,7 @@ func (s *Service) withRoom(h func(http.ResponseWriter, *http.Request, *Room)) ht
 	}
 }
 
-type meResponse struct {
+type playerResponse struct {
 	PlayerID string `json:"playerId"`
 }
 
@@ -317,7 +304,7 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, room *Room) {
 		api.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, meResponse{PlayerID: id})
+	httpx.WriteJSON(w, http.StatusOK, playerResponse{PlayerID: id})
 }
 
 type createResponse struct {
@@ -523,10 +510,6 @@ type joinRequest struct {
 	Avatar string `json:"avatar"`
 }
 
-type joinResponse struct {
-	PlayerID string `json:"playerId"`
-}
-
 func (s *Service) handleJoin(w http.ResponseWriter, r *http.Request, room *Room) {
 	var req joinRequest
 	if !api.DecodeOptional(w, r, &req) {
@@ -556,7 +539,7 @@ func (s *Service) handleJoin(w http.ResponseWriter, r *http.Request, room *Room)
 		api.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, joinResponse{PlayerID: playerID})
+	httpx.WriteJSON(w, http.StatusOK, playerResponse{PlayerID: playerID})
 }
 
 // handleLeave takes the request's player out of the room. The guest cookie stays; joining again makes a new

@@ -20,16 +20,10 @@ import (
 	"github.com/trick77/reworm/internal/preview"
 )
 
-// Catalog is what the preview source asks Apple; *applemusic.Client implements it.
-type Catalog interface {
-	SongByID(ctx context.Context, storefront, id string) (applemusic.Song, bool, error)
-	SongsByISRC(ctx context.Context, storefront string, isrcs []string) ([]applemusic.Song, error)
-}
-
 // applePreviews resolves a song's preview URL from Apple Music: the stored track (apple_id in its storefront), else
 // any track with the song's ISRC (ch, de, us), else preview.ErrNone. Preview URLs are not stored by the import:
 // they change; preview.Cache keeps each one a day.
-type applePreviews struct{ catalog Catalog }
+type applePreviews struct{ catalog *applemusic.Client }
 
 var isrcStorefronts = []string{"ch", "de", "us"}
 

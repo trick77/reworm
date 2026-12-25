@@ -156,12 +156,12 @@ func TestHTTP_yearsGame(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("join = %d %s", rec.Code, rec.Body)
 	}
-	mia := decodeBody[joinResponse](t, rec).PlayerID
-	if again := decodeBody[joinResponse](t, guest.do(http.MethodPost, base+"/join", joinRequest{Name: "Mia", Avatar: "mic"})).PlayerID; again != mia {
+	mia := decodeBody[playerResponse](t, rec).PlayerID
+	if again := decodeBody[playerResponse](t, guest.do(http.MethodPost, base+"/join", joinRequest{Name: "Mia", Avatar: "mic"})).PlayerID; again != mia {
 		t.Errorf("rejoin with the cookie = %q, want %q", again, mia)
 	}
 	// The host's own phone joins as the paired profile, no name needed.
-	jan := decodeBody[joinResponse](t, h.do(http.MethodPost, base+"/join", nil)).PlayerID
+	jan := decodeBody[playerResponse](t, h.do(http.MethodPost, base+"/join", nil)).PlayerID
 
 	if rec := guest.do(http.MethodPost, base+"/start", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("guest start = %d, want 403 not_host", rec.Code)
@@ -195,10 +195,10 @@ func TestHTTP_yearsGame(t *testing.T) {
 	if rec := e.browser().do(http.MethodPost, base+"/answer", pressRequest{Round: 1, Choice: choice}); rec.Code != http.StatusUnauthorized {
 		t.Errorf("stranger answer = %d, want 401 not_in_room", rec.Code)
 	}
-	if got := decodeBody[meResponse](t, guest.do(http.MethodGet, base+"/me", nil)); got.PlayerID != mia {
+	if got := decodeBody[playerResponse](t, guest.do(http.MethodGet, base+"/me", nil)); got.PlayerID != mia {
 		t.Errorf("guest /me = %+v", got)
 	}
-	if got := decodeBody[meResponse](t, h.do(http.MethodGet, base+"/me", nil)); got.PlayerID != jan {
+	if got := decodeBody[playerResponse](t, h.do(http.MethodGet, base+"/me", nil)); got.PlayerID != jan {
 		t.Errorf("profile /me = %+v", got)
 	}
 	if rec := e.browser().do(http.MethodGet, base+"/me", nil); rec.Code != http.StatusUnauthorized {
@@ -375,7 +375,7 @@ func TestHTTP_buzzer(t *testing.T) {
 	code := e.createRoom(h, Config{Mode: ModeBuzzer})
 	base := "/api/rooms/" + code
 	a, b := e.browser(), e.browser()
-	pa := decodeBody[joinResponse](t, a.do(http.MethodPost, base+"/join", joinRequest{Name: "A", Avatar: "mic"})).PlayerID
+	pa := decodeBody[playerResponse](t, a.do(http.MethodPost, base+"/join", joinRequest{Name: "A", Avatar: "mic"})).PlayerID
 	b.do(http.MethodPost, base+"/join", joinRequest{Name: "B", Avatar: "drum"})
 	h.do(http.MethodPost, base+"/start", nil)
 	for _, step := range []struct {

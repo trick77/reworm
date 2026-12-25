@@ -5,10 +5,8 @@
 package dev
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,6 +18,7 @@ import (
 
 	"github.com/trick77/reworm/internal/deck"
 	"github.com/trick77/reworm/internal/preview"
+	"github.com/trick77/reworm/internal/song"
 	"github.com/trick77/reworm/internal/store"
 )
 
@@ -112,91 +111,35 @@ func CheckDir(ctx context.Context, path string) error {
 	return CheckData(ctx, db)
 }
 
-// Song is one line of a fixture file (JSON Lines).
-type Song struct {
-	ID         string   `json:"id"`
-	Artist     string   `json:"artist"`
-	Title      string   `json:"title"`
-	Year       int      `json:"year"`
-	Sets       []string `json:"sets"`
-	Categories []string `json:"categories"`
-	Genres     []string `json:"genres"`
-}
-
-// LoadSongs makes the fixture file the active song list: every other song is deactivated (kept, as a dataset
-// change keeps them), the fixture's are upserted. It returns how many it loaded.
+// LoadSongs makes the fixture file (JSON Lines, as the dataset's) the active song list: every other song is
+// deactivated (kept, as a dataset change keeps them), the fixture's are upserted. It returns how many it loaded.
 func LoadSongs(ctx context.Context, db *sql.DB, file string) (int, error) {
-	songs, err := readSongs(file)
-	if err != nil {
-		return 0, err
-	}
-	err = store.InTx(ctx, db, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE songs SET active = 0`); err != nil {
-			return err
-		}
-		for _, s := range songs {
-			sets, cats, genres := jsonList(s.Sets), jsonList(s.Categories), jsonList(s.Genres)
-			if _, err := tx.ExecContext(ctx, `
-INSERT INTO songs (id, artist, title, year, year_source, sets, categories, genres, active)
-VALUES (?, ?, ?, ?, 'fixture', ?, ?, ?, 1)
-ON CONFLICT (id) DO UPDATE SET artist = excluded.artist, title = excluded.title, year = excluded.year,
-	year_source = excluded.year_source, sets = excluded.sets, categories = excluded.categories,
-	genres = excluded.genres, active = 1`,
-				s.ID, s.Artist, s.Title, s.Year, sets, cats, genres); err != nil {
-				return fmt.Errorf("song %s: %w", s.ID, err)
-			}
-		}
-		return nil
-	})
+	b, err := os.ReadFile(file) //nolint:gosec // the operator's own fixture path
 	if err != nil {
 		return 0, fmt.Errorf("dev songs: %w", err)
 	}
-	return len(songs), nil
-}
-
-func readSongs(file string) ([]Song, error) {
-	f, err := os.Open(file) //nolint:gosec // the operator's own fixture path
+	songs, err := song.Decode(b)
 	if err != nil {
-		return nil, fmt.Errorf("dev songs: %w", err)
+		return 0, fmt.Errorf("dev songs: %s: %w", file, err)
 	}
-	defer func() { _ = f.Close() }()
-	var out []Song
+	if len(songs) == 0 {
+		return 0, errors.New("dev songs: " + file + " has no songs")
+	}
 	seen := map[string]bool{}
-	sc := bufio.NewScanner(f)
-	for n := 1; sc.Scan(); n++ {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
-			continue
-		}
-		var s Song
-		if err := json.Unmarshal([]byte(line), &s); err != nil {
-			return nil, fmt.Errorf("dev songs: %s:%d: %w", file, n, err)
-		}
+	for i, s := range songs {
 		switch {
-		case s.ID == "" || s.Artist == "" || s.Title == "" || s.Year <= 0:
-			return nil, fmt.Errorf("dev songs: %s:%d: id, artist, title and year are required", file, n)
+		case s.Year < 0:
+			return 0, fmt.Errorf("dev songs: %s: id %s has year %d", file, s.ID, s.Year)
 		case !strings.HasPrefix(s.ID, FixturePrefix):
-			return nil, fmt.Errorf("dev songs: %s:%d: id %s does not start with %s", file, n, s.ID, FixturePrefix)
+			return 0, fmt.Errorf("dev songs: %s: id %s does not start with %s", file, s.ID, FixturePrefix)
 		case seen[s.ID]:
-			return nil, fmt.Errorf("dev songs: %s:%d: id %s twice", file, n, s.ID)
+			return 0, fmt.Errorf("dev songs: %s: id %s twice", file, s.ID)
 		}
 		seen[s.ID] = true
-		out = append(out, s)
+		songs[i].YearSource = "fixture"
 	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("dev songs: %w", err)
+	if _, err := store.SyncSongs(ctx, db, songs); err != nil {
+		return 0, fmt.Errorf("dev songs: %w", err)
 	}
-	if len(out) == 0 {
-		return nil, errors.New("dev songs: " + file + " has no songs")
-	}
-	return out, nil
-}
-
-// jsonList is a JSON array of strings, [] for none (the columns are never null).
-func jsonList(v []string) string {
-	if v == nil {
-		v = []string{}
-	}
-	b, _ := json.Marshal(v) // a string slice always marshals
-	return string(b)
+	return len(songs), nil
 }

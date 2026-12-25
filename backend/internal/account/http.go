@@ -55,19 +55,18 @@ func (s *Service) handleMe(w http.ResponseWriter, _ *http.Request, id Identity) 
 	httpx.WriteJSON(w, http.StatusOK, meOf(id))
 }
 
-// identity is the Identity of a device by id, after a write that changed it.
-func (s *Service) identity(ctx context.Context, deviceID string) (Identity, error) {
-	var id Identity
-	err := s.db.QueryRowContext(ctx, `
-SELECT d.id, d.label, p.id, p.name, p.avatar, p.admin
+// identity is the Identity of a device by id and when it was last seen (unix ms); sql.ErrNoRows without one.
+func (s *Service) identity(ctx context.Context, deviceID string) (id Identity, seen int64, err error) {
+	err = s.db.QueryRowContext(ctx, `
+SELECT d.id, d.label, d.last_seen, p.id, p.name, p.avatar, p.admin
 FROM devices d JOIN profiles p ON p.id = d.profile_id WHERE d.id = ?`, deviceID).
-		Scan(&id.DeviceID, &id.DeviceLabel, &id.ProfileID, &id.Name, &id.Avatar, &id.Admin)
-	return id, err
+		Scan(&id.DeviceID, &id.DeviceLabel, &seen, &id.ProfileID, &id.Name, &id.Avatar, &id.Admin)
+	return id, seen, err
 }
 
 // answerMe issues the device cookie and answers /api/me's body for deviceID.
 func (s *Service) answerMe(w http.ResponseWriter, r *http.Request, status int, deviceID string) {
-	id, err := s.identity(r.Context(), deviceID)
+	id, _, err := s.identity(r.Context(), deviceID)
 	if err == nil {
 		err = s.sessions.Issue(w, auth.Claims{Subject: id.DeviceID})
 	}
@@ -282,13 +281,9 @@ func (s *Service) attach(r *http.Request, tx *sql.Tx, prev *Identity, profileID 
 	return s.newDevice(ctx, tx, profileID, Label(r.UserAgent()))
 }
 
-type querier interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
 // lastDevice reports whether deviceID is the only device of its profile, and whether that profile is the admin.
-func lastDevice(ctx context.Context, q querier, deviceID string) (last, admin bool, err error) {
-	err = q.QueryRowContext(ctx, `
+func lastDevice(ctx context.Context, tx *sql.Tx, deviceID string) (last, admin bool, err error) {
+	err = tx.QueryRowContext(ctx, `
 SELECT (SELECT count(*) FROM devices o WHERE o.profile_id = d.profile_id) = 1, p.admin
 FROM devices d JOIN profiles p ON p.id = d.profile_id WHERE d.id = ?`, deviceID).Scan(&last, &admin)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -299,8 +294,8 @@ FROM devices d JOIN profiles p ON p.id = d.profile_id WHERE d.id = ?`, deviceID)
 
 // keepLast refuses to remove deviceID when it is its profile's last device: the server would lose its admin
 // (last_admin), any other profile would be stranded (last_device; leaving it is attach's, with the profile).
-func keepLast(ctx context.Context, q querier, deviceID string) error {
-	last, admin, err := lastDevice(ctx, q, deviceID)
+func keepLast(ctx context.Context, tx *sql.Tx, deviceID string) error {
+	last, admin, err := lastDevice(ctx, tx, deviceID)
 	switch {
 	case err != nil:
 		return err

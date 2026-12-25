@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -157,9 +158,7 @@ func load(path string, req *http.Request, id string) (*http.Response, bool) {
 		return nil, false
 	}
 	h := http.Header{}
-	for k, v := range m.Header {
-		h[k] = v
-	}
+	maps.Copy(h, m.Header)
 	return &http.Response{
 		Status: fmt.Sprintf("%d %s", m.Status, http.StatusText(m.Status)), StatusCode: m.Status,
 		Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: h, Request: req,
@@ -201,12 +200,9 @@ type Paced struct {
 	Throttle *ratelimit.Throttle
 }
 
-// pacedKey is the one throttle key: a Paced stands for one host.
-const pacedKey = "host"
-
 // RoundTrip implements http.RoundTripper.
 func (p *Paced) RoundTrip(req *http.Request) (*http.Response, error) {
-	if err := p.Throttle.Wait(req.Context(), pacedKey); err != nil {
+	if err := p.Throttle.Wait(req.Context(), "host"); err != nil {
 		return nil, fmt.Errorf("httpcache: pace %s: %w", req.URL.Host, err)
 	}
 	return http.DefaultTransport.RoundTrip(req)

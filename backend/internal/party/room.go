@@ -4,10 +4,12 @@
 package party
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -65,9 +67,6 @@ var (
 	errUnknownUser = api.Fail(http.StatusNotFound, "unknown_player", "no such player")
 	errPreviews    = api.Fail(http.StatusServiceUnavailable, "previews_unavailable", "the preview source failed; try again")
 )
-
-// Resolver is a song's preview URL (preview.Source); nil means none is configured.
-type Resolver func(ctx context.Context, s deck.Song) (string, error)
 
 // Loader is the play order of a deck: the songs to come, best first.
 type Loader func(ctx context.Context, sel deck.Selector) ([]deck.Song, error)
@@ -166,10 +165,11 @@ type Room struct {
 	// countdown is the lead-in before each round (Countdown; 0 in tests that answer at once).
 	countdown time.Duration
 
-	clock   func() time.Time
-	rng     *rand.Rand
-	resolve Resolver
-	hub     *sse.Hub[string]
+	clock func() time.Time
+	rng   *rand.Rand
+	// previews resolves clip URLs; nil means none is configured.
+	previews preview.Source
+	hub      *sse.Hub[string]
 }
 
 // Config is what a room is created or reconfigured with.
@@ -183,15 +183,9 @@ type Config struct {
 
 // Normalize fills the defaults and checks the values.
 func (c *Config) Normalize(thisYear int) error {
-	if c.Mode == "" {
-		c.Mode = ModeYears
-	}
-	if c.ToWin == 0 {
-		c.ToWin = DefaultToWin
-	}
-	if c.Difficulty == "" {
-		c.Difficulty = "medium"
-	}
+	c.Mode = cmp.Or(c.Mode, ModeYears)
+	c.ToWin = cmp.Or(c.ToWin, DefaultToWin)
+	c.Difficulty = cmp.Or(c.Difficulty, "medium")
 	bad := func(msg string) error { return api.Fail(http.StatusBadRequest, "invalid_settings", msg) }
 	if c.Mode != ModeYears && c.Mode != ModeBuzzer {
 		return bad(`mode is "years" or "buzzer"`)
@@ -212,10 +206,10 @@ func (c *Config) Normalize(thisYear int) error {
 }
 
 func newRoom(code, hostID string, c Config, countdown time.Duration, clock func() time.Time, rng *rand.Rand,
-	resolve Resolver) *Room {
+	previews preview.Source) *Room {
 	r := &Room{code: code, hostID: hostID, phase: PhaseLobby, banned: map[string]bool{}, gone: map[string]bool{}, streams: map[string]int{},
 		cuts: map[string]cut{}, polled: map[string]time.Time{}, pollGrace: PollHold + pollSlack, clock: clock,
-		rng: rng, resolve: resolve, hub: sse.NewHub[string](sse.HubOptions{Max: maxStreams, MaxPerKey: maxStreamsPerKey}),
+		rng: rng, previews: previews, hub: sse.NewHub[string](sse.HubOptions{Max: maxStreams, MaxPerKey: maxStreamsPerKey}),
 		countdown: countdown}
 	r.lastActive = clock()
 	r.idle.Store(r.lastActive.UnixMilli())
@@ -236,8 +230,7 @@ func millisOrNil(t time.Time) *int64 {
 	if t.IsZero() {
 		return nil
 	}
-	ms := t.UnixMilli()
-	return &ms
+	return new(t.UnixMilli())
 }
 
 // clonePtr is a copy of *p, nil for nil.
@@ -333,17 +326,10 @@ func (r *Room) state() State {
 	}
 	if rd := r.round; rd != nil {
 		rs := &RoundState{N: rd.n, StartedAt: rd.startedAt.UnixMilli(), EndsAt: rd.endsAt.UnixMilli(), Clip: rd.pick.clip,
-			RevealVotes: slices.Clone(rd.reveal), JudgeVotes: map[string]int{}, JudgeEndsAt: millisOrNil(rd.judgeEnds),
-			Result: cloneResult(rd)}
-		if rs.RevealVotes == nil {
-			rs.RevealVotes = []string{}
-		}
-		for k, v := range rd.judge {
-			rs.JudgeVotes[k] = v
-		}
+			RevealVotes: append([]string{}, rd.reveal...), JudgeVotes: maps.Clone(rd.judge),
+			JudgeEndsAt: millisOrNil(rd.judgeEnds), Result: cloneResult(rd)}
 		if r.mode == ModeYears {
-			y := rd.proposed
-			rs.ProposedYear = &y
+			rs.ProposedYear = new(rd.proposed)
 		}
 		if b := rd.buzz; b != nil {
 			rs.Buzz = &BuzzState{PlayerID: b.playerID, At: b.at.UnixMilli(), AnswerEndsAt: b.answerEndsAt.UnixMilli()}
@@ -351,8 +337,7 @@ func (r *Room) state() State {
 		s.Round = rs
 	}
 	if r.next != nil {
-		c := r.next.clip
-		s.NextClip = &c
+		s.NextClip = new(r.next.clip)
 	}
 	return s
 }
@@ -706,7 +691,7 @@ func (r *Room) canStart(hostID string) error {
 		return errNotHost
 	case r.phase != PhaseLobby:
 		return errPhase
-	case r.resolve == nil:
+	case r.previews == nil:
 		return api.ErrNoPreviews
 	case len(r.players) == 0:
 		return errNoPlayers
@@ -833,7 +818,7 @@ func (r *Room) prefetch(ctx context.Context) error {
 		}
 		s, gen := r.queue[0], r.gen
 		r.mu.Unlock()
-		u, err := r.resolve(ctx, s)
+		u, err := r.previews.PreviewURL(ctx, s)
 		r.mu.Lock()
 		switch {
 		case gen != r.gen:
@@ -1020,8 +1005,7 @@ func (r *Room) finish(now time.Time, winner *player, points int) {
 	if winner == nil || points == 0 {
 		return
 	}
-	id, ms := winner.id, rd.pressMs
-	rd.result.WinnerID, rd.result.WinnerMs = &id, &ms
+	rd.result.WinnerID, rd.result.WinnerMs = new(winner.id), new(rd.pressMs)
 	if rd.decidedAt.IsZero() {
 		rd.decidedAt = now
 	}
@@ -1250,13 +1234,8 @@ func (r *Room) tryDecide(now time.Time, force bool) {
 	if !force && len(rd.judge) < len(r.players) {
 		return
 	}
-	votes := make([]int, 0, len(rd.judge))
-	for _, v := range rd.judge {
-		votes = append(votes, v)
-	}
 	points := 0
-	if len(votes) > 0 {
-		slices.Sort(votes)
+	if votes := slices.Sorted(maps.Values(rd.judge)); len(votes) > 0 {
 		points = votes[(len(votes)-1)/2]
 	}
 	r.finish(now, buzzer, points)
