@@ -205,20 +205,6 @@ func TestLinkSecretsNotLogged(t *testing.T) {
 	}
 }
 
-func TestClientIP(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.RemoteAddr = "172.18.0.2:40000" // Traefik
-	req.Header.Set("X-Forwarded-For", "6.6.6.6, 203.0.113.7")
-	// Reached directly: the header is the caller's to forge, only the TCP peer counts.
-	if got := ClientIP(0)(req); got != "172.18.0.2" {
-		t.Errorf("ClientIP(0) = %q, want the TCP peer", got)
-	}
-	// Behind one Traefik: the entry it appended, never the forgeable leftmost.
-	if got := ClientIP(1)(req); got != "203.0.113.7" {
-		t.Errorf("ClientIP(1) = %q, want the entry Traefik appended", got)
-	}
-}
-
 func TestCrossOriginMutationRefused(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/version", nil)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")

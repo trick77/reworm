@@ -644,9 +644,9 @@ func TestState_snapshotsDoNotRace(t *testing.T) {
 
 func TestSubscribe_streamOpenedBeforeJoinCounts(t *testing.T) {
 	r := newTestRoom(t, ModeYears)
-	_, stop, _, _ := r.Subscribe("guest-session", "")
+	_, stop, _, _ := r.OpenStream("guest-session", "", "")
 	defer stop()
-	_, stopDev, _, _ := r.Subscribe(deviceSession("dev-1"), "")
+	_, stopDev, _, _ := r.OpenStream(deviceSession("dev-1"), "", "")
 	defer stopDev()
 	id, err := joinAs(r, t0, "guest-session", "", "Mia", "mic")
 	if err != nil || id != "guest-session" {
@@ -1175,7 +1175,7 @@ func TestBuzzer_kickAndPause(t *testing.T) {
 func TestSubscribe_connectedAndEvents(t *testing.T) {
 	r := newTestRoom(t, ModeYears)
 	p := join(t, r, 1)
-	stage, stopStage, first, ok := r.Subscribe("", "")
+	stage, stopStage, first, ok := r.OpenStream("", "", "")
 	if !ok {
 		t.Fatal("subscribe refused")
 	}
@@ -1183,7 +1183,7 @@ func TestSubscribe_connectedAndEvents(t *testing.T) {
 	if err := json.Unmarshal([]byte(first), &s); err != nil || s.Code != "K7Q4" || s.Players[0].Connected {
 		t.Fatalf("first = %s, %v", first, err)
 	}
-	_, stopPad, _, _ := r.Subscribe(p[0], "")
+	_, stopPad, _, _ := r.OpenStream(p[0], "", "")
 	if ev := <-stage; !strings.Contains(ev, `"connected":true`) {
 		t.Errorf("pad connect event = %s", ev)
 	}
@@ -1194,7 +1194,7 @@ func TestSubscribe_connectedAndEvents(t *testing.T) {
 	}
 	stopStage()
 	r.close()
-	if _, _, _, ok := r.Subscribe("", ""); ok {
+	if _, _, _, ok := r.OpenStream("", "", ""); ok {
 		t.Error("subscribe on a closed room")
 	}
 }
@@ -1310,7 +1310,7 @@ func TestWait_presence(t *testing.T) {
 		t.Errorf("after the grace: seq %d, players %+v", r.seq, r.State(t0).Players)
 	}
 	// A stream that closes while its session polls changes nothing.
-	_, cancel, _, _ := r.Subscribe(p[0], "")
+	_, cancel, _, _ := r.OpenStream(p[0], "", "")
 	r.Wait(t0.Add(time.Hour), p[0], "", "", -1)
 	seq = r.seq
 	cancel()
@@ -1325,7 +1325,7 @@ func TestWait_presenceAcrossSessions(t *testing.T) {
 	if _, err := r.Join(t0, Joiner{Session: "g", ProfileID: "pf", DeviceID: "d1", Name: "Mia", Avatar: "mic"}); err != nil {
 		t.Fatal(err)
 	}
-	_, cancel, _, _ := r.Subscribe(deviceSession("d1"), "")
+	_, cancel, _, _ := r.OpenStream(deviceSession("d1"), "", "")
 	defer cancel()
 	r.Wait(t0, r.players[0].id, "", "", -1)
 	seq := r.seq
@@ -1354,7 +1354,7 @@ func TestRoom_concurrentAnswers(t *testing.T) {
 	start(t, r, 3)
 	r.round.proposed = r.round.pick.song.Year + 3
 	choice := right(r)
-	_, stop, _, _ := r.Subscribe("", "")
+	_, stop, _, _ := r.OpenStream("", "", "")
 	defer stop()
 	var wg sync.WaitGroup
 	for i, id := range p {

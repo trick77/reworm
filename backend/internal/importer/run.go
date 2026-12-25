@@ -1,4 +1,4 @@
-// Package importer builds the song dataset offline: card snapshots in, data/songs.jsonl, data/overrides.json and
+// Package importer builds the song dataset offline: card snapshots and data/overrides.json in, data/songs.jsonl and
 // data/import-report.md out. Run by hand on a dev machine; the output is committed and embedded in the server.
 package importer
 
@@ -202,12 +202,7 @@ func runSongs(ctx context.Context, lookup func(string) string, dataDir string, w
 	if err != nil {
 		return err
 	}
-	configured := map[string]bool{}
-	for _, s := range srcs {
-		configured[s.Slug()] = true
-	}
-	ovPath := filepath.Join(dataDir, "overrides.json")
-	ov, err := loadOverrides(ovPath)
+	ov, err := loadOverrides(filepath.Join(dataDir, "overrides.json"))
 	if err != nil {
 		return err
 	}
@@ -248,7 +243,7 @@ func runSongs(ctx context.Context, lookup func(string) string, dataDir string, w
 	if err := p.tagAll(ctx, rs, func(id string) bool { return ov[id].Exclude }); err != nil {
 		return err
 	}
-	rs, filtered := placeCharts(rs, func(set string) bool { return configured[set] })
+	rs, filtered := placeCharts(rs, func(set string) bool { return stats[set] != nil })
 	dropped = append(dropped, filtered...)
 	kept, applied, unknown, err := p.applyOverrides(ctx, rs, ov)
 	if err != nil {
@@ -265,15 +260,6 @@ func runSongs(ctx context.Context, lookup func(string) string, dataDir string, w
 	}
 	if err := fsx.WriteFileAtomic(filepath.Join(dataDir, "songs.jsonl"), jsonl, 0o644); err != nil {
 		return err
-	}
-	if _, err := os.Stat(ovPath); errors.Is(err, os.ErrNotExist) {
-		tmpl, err := templateOverrides()
-		if err != nil {
-			return err
-		}
-		if err := fsx.WriteFileAtomic(ovPath, tmpl, 0o644); err != nil {
-			return err
-		}
 	}
 	// The report shows the dataset as written: every section from the songs kept, overrides applied.
 	rep := report{sets: stats, charts: chartStats, resolved: kept, dropped: dropped, merged: merged, applied: applied,

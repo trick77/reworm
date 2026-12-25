@@ -657,7 +657,6 @@ export function Training({ id }: { id: string }) {
                 cur.retry ? "Second try · new year — Released …" : "Released …"
               }
               keyboard={!busy}
-              choices
               onAnswer={answer}
             />
           ) : cur ? (

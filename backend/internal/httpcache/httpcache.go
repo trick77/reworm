@@ -24,9 +24,6 @@ import (
 	"github.com/trick77/ship/kit/ratelimit"
 )
 
-// HitHeader is set on a response served from disk.
-const HitHeader = "X-Httpcache-Hit"
-
 // maxBody bounds one stored response (a MusicBrainz search of 100 recordings is ~1 MB).
 const maxBody = 64 << 20
 
@@ -163,7 +160,6 @@ func load(path string, req *http.Request, id string) (*http.Response, bool) {
 	for k, v := range m.Header {
 		h[k] = v
 	}
-	h.Set(HitHeader, "1")
 	return &http.Response{
 		Status: fmt.Sprintf("%d %s", m.Status, http.StatusText(m.Status)), StatusCode: m.Status,
 		Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1, Header: h, Request: req,
@@ -198,12 +194,11 @@ func store(path string, req *http.Request, id string, resp *http.Response, body 
 	return nil
 }
 
-// Paced lets requests to Next out one per Throttle gap (kit's ratelimit.Throttle, one key for the whole host),
+// Paced lets requests out one per Throttle gap (kit's ratelimit.Throttle, one key for the whole host),
 // counted from when each went out: MusicBrainz limits the request rate, and its search answers take ~1 s
 // themselves. Put it below a Transport, so only cache misses wait.
 type Paced struct {
 	Throttle *ratelimit.Throttle
-	Next     http.RoundTripper
 }
 
 // pacedKey is the one throttle key: a Paced stands for one host.
@@ -214,11 +209,7 @@ func (p *Paced) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := p.Throttle.Wait(req.Context(), pacedKey); err != nil {
 		return nil, fmt.Errorf("httpcache: pace %s: %w", req.URL.Host, err)
 	}
-	next := p.Next
-	if next == nil {
-		next = http.DefaultTransport
-	}
-	return next.RoundTrip(req)
+	return http.DefaultTransport.RoundTrip(req)
 }
 
 // ErrOffline is what Offline answers: the request would have gone to the network.

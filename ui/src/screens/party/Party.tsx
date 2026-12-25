@@ -36,9 +36,6 @@ import {
 import { DeckPicker } from "../DeckPicker";
 import { Stage } from "./Stage";
 
-export const joinUrl = (code: string, base: string = BASE) =>
-  appUrl(`/join/${code}`, base);
-
 // One room creation at a time: StrictMode's double effect and a double tap must not open two rooms.
 let creating: Promise<{ code: string }> | null = null;
 
@@ -195,7 +192,7 @@ function Lobby({ state, host }: { state: RoomState; host: boolean }) {
       <div className="cols">
         <div className="col center">
           <div className="label center">Join on your phone</div>
-          <QrCode value={joinUrl(state.code)} />
+          <QrCode value={appUrl(`/join/${state.code}`)} />
           <div className="sub" style={{ marginTop: 12 }}>
             or open <b className="paper">{window.location.host + BASE}</b> and
             type

@@ -113,7 +113,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .deck + .deck{margin-top:4px}
 .deck:hover{background:var(--panel)}
 .art{width:52px;height:52px;border-radius:12px;flex:none;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff;position:relative;overflow:hidden}
-.art.lg{width:100%;height:auto;aspect-ratio:1;border-radius:22px;font-size:46px}
 .art .art-bg{position:absolute;right:-18px;bottom:-18px;opacity:.18;transform:rotate(-14deg)}
 .art .art-fg{position:relative;z-index:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.25),transparent 60%)}
@@ -123,7 +122,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 /* belt */
 .belt{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
-.belt svg{width:34px;height:18px}
 
 /* setup */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -172,7 +170,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .wave{display:flex;align-items:center;gap:3px;height:34px;margin:14px 4px 4px}
 .wave i{flex:1;border-radius:3px;background:var(--line);transition:background .2s}
 .wave i.on{background:var(--paper)}
-.playing .wave i.on:nth-last-child(n){animation:none}
 .time{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 4px}
 .volrow{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--faint)}
 .vb{display:inline-block;width:46px;height:4px;border-radius:9px;background:var(--panel2);overflow:hidden}
@@ -240,7 +237,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .src b{color:var(--paper)}
 .src .m{color:var(--muted)}
 .src a{color:var(--sky);text-decoration:none}
-.srs{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:12px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 
 /* summary */
@@ -273,7 +269,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .set-row .m{font-size:12.5px;color:var(--muted);margin-top:2px}
 .set-row .segbar button{padding:7px 12px;font-size:13px}
 .ok-dot{width:9px;height:9px;border-radius:50%;background:var(--jade);box-shadow:0 0 0 4px #3dbb8c25;display:inline-block}
-.warn-dot{background:var(--gold);box-shadow:0 0 0 4px #e9b44c25}
 .toggle{width:46px;height:28px;border-radius:99px;background:var(--panel2);position:relative;flex:none;border:1px solid var(--line)}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:.2s}
 .toggle.on{background:var(--jade);border-color:var(--jade)} .toggle.on::after{left:21px;background:#fff}
@@ -281,12 +276,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .field input{flex:1;height:44px;border-radius:12px;background:var(--ink2);border:1px solid var(--line);color:var(--paper);padding:0 12px;font-family:ui-monospace,monospace;font-size:13px}
 .steps{margin:10px 0 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.6}
 .steps b{color:var(--paper);font-weight:600}
-.radio{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #2a2520}
-.radio:last-child{border:0}
-.radio .o{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;margin-top:1px}
-.radio.on .o{border:6px solid var(--hanko)}
-.radio .t{font-size:14.5px;font-weight:600}
-.radio .s{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.4}
 
 @keyframes drain{from{stroke-dashoffset:0}to{stroke-dashoffset:var(--c)}}
 @keyframes drainw{from{width:100%}to{width:0}}
@@ -333,7 +322,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   .sticky-cta > .btn{max-width:420px}
   .sticky-cta[style*="grid"]{display:grid !important;grid-template-columns:200px 280px !important;justify-content:end}
   .tabs{justify-content:center;gap:40px}
-  .decades{grid-template-columns:repeat(4,1fr)}
   .scroll.playscr{display:flex;flex-direction:column}
   .scroll.playscr > .cols.mid{flex:1;min-height:0;align-content:center}
 }
@@ -434,18 +422,11 @@ const $ = s => document.querySelector(s);
 const hash = s => [...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 function artGrad(s){const h=hash(s)%360,h2=(h+40+hash(s+"x")%80)%360;return `linear-gradient(135deg,hsl(${h} 62% 52%),hsl(${h2} 55% 28%))`}
 function initials(s){return s.split(/[\s,]+/).filter(w=>/^[A-Za-z0-9(]/.test(w)).slice(0,2).map(w=>w.replace(/[^A-Za-z0-9]/g,"")[0]||"").join("").toUpperCase()}
-const art = (song,cls="") => `<div class="art ${cls}" style="background:${artGrad(song.t+song.a)}">${initials(song.a)}</div>`;
-// deck tiles (library playlists): a picture per theme, never letters
-const DECK_GLYPH = {
-  vinyl:`<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" opacity=".45"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/>`,
-  star:`<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="currentColor"/>`,
-  cassette:`<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="8.5" cy="11" r="1.9"/><circle cx="15.5" cy="11" r="1.9"/><path d="M10.4 11h3.2M6.5 18.5l1.6-3h7.8l1.6 3"/>`,
-  bolt:`<path d="M13.5 2 4.5 13.5h6.5L9.5 22l10-12.5h-6.8z" fill="currentColor"/>`,
-  note:`<path d="M9 18V5.5L20 3.5v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.5" fill="currentColor"/>`,
-};
-const deckGlyph = t => /essential/i.test(t)?"vinyl":/smash/i.test(t)?"star":/mix/i.test(t)?"cassette":/rock/i.test(t)?"bolt":"note";
-const glyphSvg = (g,size,cls) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DECK_GLYPH[g]}</svg>`;
-const deckArt = d => `<div class="art" style="background:linear-gradient(135deg,${d.c[0]},${d.c[1]})">${glyphSvg(deckGlyph(d.t),64,"art-bg")}${glyphSvg(deckGlyph(d.t),28,"art-fg")}</div>`;
+const art = song => `<div class="art" style="background:${artGrad(song.t+song.a)}">${initials(song.a)}</div>`;
+// deck tiles (library playlists): a note, never letters
+const NOTE = `<path d="M9 18V5.5L20 3.5v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.5" fill="currentColor"/>`;
+const noteSvg = (size,cls) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${NOTE}</svg>`;
+const deckArt = c => `<div class="art" style="background:linear-gradient(135deg,${c[0]},${c[1]})">${noteSvg(64,"art-bg")}${noteSvg(28,"art-fg")}</div>`;
 const rnd = (a,b) => a+Math.floor(Math.random()*(b-a+1));
 const decadeOf = y => Math.floor(y/10)*10;
 const ICON = {
@@ -685,7 +666,7 @@ function scrSetup(){
   if(c.src==="cat") picker+=`<div class="sub" style="margin-top:10px;font-size:12.5px">Well-known songs only: a song counts if it's on most of the "best of the 60s / 80s / 2010s …" playlists for its decade.</div>`;
   if(c.src==="genre") picker=`<div class="chips">${GENRES.map(n=>`<button class="chip ${c.genres.includes(n)?"on":""}" data-genre="${n}">${n}</button>`).join("")}</div>
      <div class="sub" style="margin-top:10px;font-size:12.5px">General = everything, the widest span: evergreens before 1950, then the decade "best of" hits up to now. Pick one or more genres to narrow it down.</div>`;
-  if(c.src==="lib") picker=`${PLAYLISTS.map(([n,k])=>`<div class="deck" data-pick="${n}" style="${c.pick===n?"background:var(--panel);outline:1.5px solid var(--hanko)":""}">${deckArt({t:n,c:["#3dbb8c","#1f5a6a"]})}<div class="meta"><div class="t">${n}</div><div class="s">${k} songs</div></div></div>`).join("")}`;
+  if(c.src==="lib") picker=`${PLAYLISTS.map(([n,k])=>`<div class="deck" data-pick="${n}" style="${c.pick===n?"background:var(--panel);outline:1.5px solid var(--hanko)":""}">${deckArt(["#3dbb8c","#1f5a6a"])}<div class="meta"><div class="t">${n}</div><div class="s">${k} songs</div></div></div>`).join("")}`;
   const pct=v=>(v-1900)/(2025-1900)*100;
   return `${statusBar()}<div class="scroll fade-in">
    <div class="row between"><button class="icon-btn" data-go="home">${ICON.back}</button><div style="font-weight:650">New session</div><div style="width:40px"></div></div>
@@ -749,7 +730,7 @@ function scrPlay(){
       <button class="choice mid" data-ans="exact">${ICON.target}Spot on<small><span class="kbd">space</span></small></button>
       <button class="choice" data-ans="later">${ICON.right}Later<small><span class="kbd">→</span></small></button>
     </div>`;
-  return `${statusBar()}<div class="scroll playscr ${clip.playing?"playing":""}">
+  return `${statusBar()}<div class="scroll playscr">
    <div class="playhead"><button class="icon-btn" data-go="summary" title="End session">${ICON.x}</button>${progBar(ses)}</div>
    ${counts(ses)}
    <div class="cols mid wide"><div class="col">

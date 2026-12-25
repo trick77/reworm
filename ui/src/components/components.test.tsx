@@ -197,9 +197,8 @@ describe("Vinyl, Waveform, ClipTime", () => {
   it("spins on demand", () => {
     const { rerender } = render(<Vinyl />);
     expect(screen.getByTestId("vinyl")).not.toHaveClass("spin");
-    rerender(<Vinyl spinning label="1" />);
+    rerender(<Vinyl spinning />);
     expect(screen.getByTestId("vinyl")).toHaveClass("spin");
-    expect(screen.getByText("1")).toBeInTheDocument();
   });
 
   it("lights the bars up to the progress and dims with the level", () => {
@@ -225,9 +224,7 @@ describe("Vinyl, Waveform, ClipTime", () => {
     expect(screen.getByText("0:08")).toBeInTheDocument();
     expect(screen.getByText("0:20")).toBeInTheDocument();
     expect(container.querySelector(".vb i")).toHaveStyle({ width: "50%" });
-    rerender(<ClipTime pos={8} total={20} />);
-    expect(container.querySelector(".vb")).toBeNull();
-    rerender(<ClipTime pos={0} total={Infinity} level={NaN} />);
+    rerender(<ClipTime pos={0} total={Infinity} level={NaN} note="" />);
     expect(screen.getByText("–:––")).toBeInTheDocument();
   });
 
@@ -263,28 +260,21 @@ describe("Cover", () => {
     expect(screen.getByText("Blue (Da Ba Dee)")).toHaveClass("cb");
   });
 
-  it("SongHead lines up cover, title, artist and meta", () => {
+  it("SongHead lines up cover, title and artist", () => {
     render(
-      <SongHead
-        cover={<i>c</i>}
-        title="Hey Ya!"
-        artist="OutKast"
-        meta="Hip-Hop"
-        center
-      />,
+      <SongHead cover={<i>c</i>} title="Hey Ya!" artist="OutKast" center />,
     );
     expect(screen.getByText("Hey Ya!")).toHaveClass("song-t");
     expect(screen.getByText("OutKast")).toHaveClass("song-a");
-    expect(screen.getByText("Hip-Hop")).toBeInTheDocument();
   });
 });
 
 const PLAYERS: Player[] = [
-  { name: "Jan", avatar: "vinyl", score: 6 },
-  { name: "Mia", avatar: "mic", score: 8, out: true },
-  { name: "Luca", avatar: "guitar", score: 5 },
-  { name: "Sarah", avatar: "disco", score: 8 },
-  { name: "Tom", avatar: "drum", score: 3 },
+  { id: "jan", name: "Jan", avatar: "vinyl", score: 6 },
+  { id: "mia", name: "Mia", avatar: "mic", score: 8, out: true },
+  { id: "luca", name: "Luca", avatar: "guitar", score: 5 },
+  { id: "sarah", name: "Sarah", avatar: "disco", score: 8 },
+  { id: "tom", name: "Tom", avatar: "drum", score: 3 },
 ];
 
 describe("players", () => {
@@ -331,14 +321,9 @@ describe("players", () => {
     expect(rows[1]).not.toHaveTextContent("▲");
   });
 
-  it("PlayerStrip can leave the scores out", () => {
-    render(<PlayerStrip players={PLAYERS} showScore={false} />);
-    expect(screen.queryByText("6 pt")).toBeNull();
-  });
-
   it("Standings sorts by score, the winner first among equals", () => {
     const { container } = render(
-      <Standings players={PLAYERS} winner="Sarah" />,
+      <Standings players={PLAYERS} winnerId="sarah" />,
     );
     const names = [...container.querySelectorAll(".set-row")].map(
       (r) => r.querySelectorAll("b")[1].textContent,

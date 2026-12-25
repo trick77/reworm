@@ -4,7 +4,7 @@ import { Avatar } from "./Avatar";
 
 export type Player = {
   // id: the server's stable player id; two guests may pick the same name
-  id?: string;
+  id: string;
   name: string;
   avatar: string;
   score: number;
@@ -12,70 +12,45 @@ export type Player = {
   out?: boolean;
 };
 
-// playerKey is the React key: the id, else the position in the given list with the name.
-const playerKey = (p: Player, i: number) => p.id ?? `${i}:${p.name}`;
-
-// keyed pairs each player with its key before any sorting, so a fallback key follows its player.
-const keyed = (players: Player[]) =>
-  players.map((p, i) => ({ p, key: playerKey(p, i) }));
-
-export function PlayerStrip({
-  players,
-  showScore = true,
-  size = 62,
-}: {
-  players: Player[];
-  showScore?: boolean;
-  size?: number;
-}) {
+export function PlayerStrip({ players }: { players: Player[] }) {
   return (
     <div className="strip">
-      {keyed(players).map(({ p, key }) => (
+      {players.map((p) => (
         <div
-          key={key}
+          key={p.id}
           className={cx("p", p.out && "out")}
           data-out={p.out ? "" : undefined}
         >
-          <Avatar avatar={p.avatar} size={size} alt="" />
+          <Avatar avatar={p.avatar} size={62} alt="" />
           {p.out && (
             <span className="x" aria-label="locked out">
               ✕
             </span>
           )}
           <div className="n">{p.name}</div>
-          {showScore && <div className="s num sub">{p.score} pt</div>}
+          <div className="s num sub">{p.score} pt</div>
         </div>
       ))}
     </div>
   );
 }
 
-// Standings: the top rows by score, the round's winner marked ▲ (and first among equals). The winner is
-// matched by winnerId; by name only for players without an id.
+// Standings: the top rows by score, the round's winner marked ▲ (and first among equals).
 export function Standings({
   players,
   winnerId,
-  winner,
-  limit = 4,
 }: {
   players: Player[];
   winnerId?: string;
-  winner?: string;
-  limit?: number;
 }) {
-  const won = (p: Player) =>
-    winnerId != null && p.id != null
-      ? p.id === winnerId
-      : winner != null && p.name === winner;
-  const rows = keyed(players)
-    .sort(
-      (a, b) => b.p.score - a.p.score || Number(won(b.p)) - Number(won(a.p)),
-    )
-    .slice(0, limit);
+  const won = (p: Player) => p.id === winnerId;
+  const rows = [...players]
+    .sort((a, b) => b.score - a.score || Number(won(b)) - Number(won(a)))
+    .slice(0, 4);
   return (
     <div className="card" style={{ padding: "8px 16px", textAlign: "left" }}>
-      {rows.map(({ p, key }, i) => (
-        <div className="set-row" key={key}>
+      {rows.map((p, i) => (
+        <div className="set-row" key={p.id}>
           <div className="row">
             <b className="num" style={{ width: 18, color: "var(--muted)" }}>
               {i + 1}

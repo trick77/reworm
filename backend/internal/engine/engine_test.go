@@ -13,6 +13,9 @@ func seeded(seed uint64) *rand.Rand { return rand.New(rand.NewPCG(seed, seed^0x9
 
 const draws = 4000
 
+// difficulties are the keys of Mixes in a fixed order: the draws of one seeded rng depend on it.
+var difficulties = []string{"easy", "medium", "hard"}
+
 // tolerance is generous for 4000 draws: one standard deviation of a 50 % share is 0.8 %.
 const tolerance = 0.03
 
@@ -54,7 +57,7 @@ func normalized(m Mix) [4]float64 {
 
 func TestPropose_baseMixPerDifficulty(t *testing.T) {
 	rng := seeded(1)
-	for _, d := range Difficulties {
+	for _, d := range difficulties {
 		got := shares(t, rng, d, 0, 1976)
 		if want := normalized(Mixes[d]); !near(got, want) {
 			t.Errorf("%s: shares %.3f, want %.3f ± %.2f", d, got, want, tolerance)
@@ -78,7 +81,7 @@ func TestPropose_shiftedMixesMatchTheMock(t *testing.T) {
 }
 
 func TestShifted_keepsTheTotal(t *testing.T) {
-	for _, d := range Difficulties {
+	for _, d := range difficulties {
 		for s := -2; s <= 2; s++ {
 			m := Shifted(Mixes[d], s)
 			sum := m[0] + m[1] + m[2] + m[3]

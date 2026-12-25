@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestCodeAndID(t *testing.T) {
@@ -25,9 +24,6 @@ func TestCodeAndID(t *testing.T) {
 	id := ID()
 	if len(id) != 16 || strings.ToLower(id) != id {
 		t.Errorf("id %q", id)
-	}
-	if Millis(time.UnixMilli(42)) != 42 {
-		t.Error("Millis")
 	}
 }
 

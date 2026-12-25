@@ -1,4 +1,4 @@
-import { AVATARS, AVATAR_KEYS, avatarInfo, avatarUrl } from "./avatars";
+import { AVATARS, avatarInfo, avatarUrl } from "./avatars";
 
 // the shipped files, read through vite (the app's tsconfig has no node types)
 const files = import.meta.glob<string>("../public/avatars/*.svg", {
@@ -10,7 +10,7 @@ const svgOf = (key: string) => files[`../public/avatars/${key}.svg`];
 
 describe("avatars", () => {
   it("is the set of 12 music objects", () => {
-    expect(AVATAR_KEYS).toEqual([
+    expect(AVATARS.map((a) => a.key)).toEqual([
       "vinyl",
       "cassette",
       "boombox",
@@ -29,7 +29,7 @@ describe("avatars", () => {
 
   it("ships one 64×64 SVG per key, on its own background colour", () => {
     expect(Object.keys(files).sort()).toEqual(
-      AVATAR_KEYS.map((k) => `../public/avatars/${k}.svg`).sort(),
+      AVATARS.map((a) => `../public/avatars/${a.key}.svg`).sort(),
     );
     for (const a of AVATARS) {
       const svg = svgOf(a.key);

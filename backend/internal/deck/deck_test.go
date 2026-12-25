@@ -161,7 +161,7 @@ func TestDecksHandler(t *testing.T) {
 	if !slices.Equal(d.Sets, wantSets) {
 		t.Errorf("sets = %+v", d.Sets)
 	}
-	if !slices.Equal(d.Categories, []Group{{"number-ones", "Number ones", 1}, {"evergreens", "Evergreens (pre-1950)", 1}}) {
+	if !slices.Equal(d.Categories, []Group{{"number-ones", "Number ones", 1}, {"evergreens", "Evergreens", 1}}) {
 		t.Errorf("categories = %+v", d.Categories)
 	}
 	if !slices.Equal(d.Genres, []Group{{"general", "General", 4}, {"pop", "Pop", 1}, {"rock", "Rock", 2}, {"disco-funk", "Disco & Funk", 1}}) {

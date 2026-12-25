@@ -64,8 +64,6 @@ type Recording struct {
 
 // Release is one release a recording is on.
 type Release struct {
-	ID     string
-	Title  string
 	Status string // Official, Bootleg, Promotion, …
 	Date   string
 	Group  Group
@@ -98,8 +96,6 @@ type searchBody struct {
 		} `json:"artist-credit"`
 		ISRCs    []string `json:"isrcs"`
 		Releases []struct {
-			ID           string `json:"id"`
-			Title        string `json:"title"`
 			Status       string `json:"status"`
 			Date         string `json:"date"`
 			ReleaseGroup struct {
@@ -168,7 +164,7 @@ func (c *Client) searchPage(ctx context.Context, query string, offset int) ([]Re
 		rec.Credit = credit.String()
 		for _, rel := range r.Releases {
 			g := rel.ReleaseGroup
-			rec.Releases = append(rec.Releases, Release{ID: rel.ID, Title: rel.Title, Status: rel.Status, Date: rel.Date,
+			rec.Releases = append(rec.Releases, Release{Status: rel.Status, Date: rel.Date,
 				Group: Group{ID: g.ID, Title: g.Title, PrimaryType: g.PrimaryType, SecondaryTypes: g.SecondaryTypes}})
 		}
 		out = append(out, rec)

@@ -37,7 +37,7 @@ func (p *Pipeline) resolveChart(ctx context.Context, e entry) (resolved, error) 
 		// MusicBrainz answers some searches with 503 every time, after every retry (Taylor Swift – Is It Over Now?
 		// (Taylor's Version), Ed Sheeran & Elton John – Merry Christmas, 2026-11-22): a chart song is no reason to
 		// fail the run, it is left out and listed.
-		p.log().Warn("chart song left out, MusicBrainz failed", "artist", e.Artist, "title", e.Title, logging.Err(err))
+		p.Log.Warn("chart song left out, MusicBrainz failed", "artist", e.Artist, "title", e.Title, logging.Err(err))
 		r.Drop = "MusicBrainz failed: " + err.Error()
 		return r, nil
 	}

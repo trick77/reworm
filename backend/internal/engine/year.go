@@ -63,9 +63,6 @@ var Mixes = map[string]Mix{
 	"hard":   {.12, .28, .38, .22},
 }
 
-// Difficulties lists the difficulty names, easiest first.
-var Difficulties = []string{"easy", "medium", "hard"}
-
 // MinYear is the earliest year a proposal may show.
 const MinYear = 1900
 

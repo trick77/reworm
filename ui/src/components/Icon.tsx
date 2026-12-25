@@ -54,14 +54,6 @@ const PATHS = {
       <path d="M3 3v5h5" />
     </g>
   ),
-  plus: (
-    <path
-      {...line}
-      strokeWidth={2}
-      strokeLinejoin="miter"
-      d="M12 5v14M5 12h14"
-    />
-  ),
   pause: (
     <g fill="currentColor">
       <rect x="6" y="5" width="4" height="14" rx="1" />

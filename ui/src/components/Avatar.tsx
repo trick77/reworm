@@ -7,20 +7,13 @@ type AvatarProps = {
   // selected: the picker's ring in the avatar's own colour
   selected?: boolean;
   alt?: string;
-  className?: string;
 };
 
-export function Avatar({
-  avatar,
-  size = 38,
-  selected,
-  alt,
-  className,
-}: AvatarProps) {
+export function Avatar({ avatar, size = 38, selected, alt }: AvatarProps) {
   const info = avatarInfo(avatar);
   const img = (
     <img
-      className={cx("avatar", className)}
+      className="avatar"
       src={avatarUrl(avatar)}
       width={size}
       height={size}
@@ -31,7 +24,7 @@ export function Avatar({
   if (!selected) return img;
   return (
     <span
-      className="avatar-pick on"
+      className="avatar-pick"
       style={{ boxShadow: `0 0 0 3px var(--ink),0 0 0 6px ${info.bg}` }}
     >
       {img}
@@ -43,11 +36,9 @@ export function Avatar({
 export function AvatarPicker({
   value,
   onChange,
-  size = 56,
 }: {
   value: string;
   onChange: (key: string) => void;
-  size?: number;
 }) {
   return (
     <div className="avatar-grid" role="radiogroup" aria-label="Avatar">
@@ -62,7 +53,7 @@ export function AvatarPicker({
             className={cx("avatar-opt", on && "on")}
             onClick={() => onChange(a.key)}
           >
-            <Avatar avatar={a.key} size={size} selected={on} alt="" />
+            <Avatar avatar={a.key} size={56} selected={on} alt="" />
             <span className="nm">{a.name}</span>
           </button>
         );

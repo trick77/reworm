@@ -98,7 +98,7 @@ func newAPI(ctx context.Context, cfg Config, db *sql.DB) (apiParts, error) {
 		return apiParts{}, err
 	}
 	training := train.New(train.Options{DB: db, Accounts: accounts, Songs: songs, Previews: previews})
-	cov := covers.New(songs.CoverURL, filepath.Join(cfg.DataDir, "covers"), nil)
+	cov := covers.New(songs.CoverURL, filepath.Join(cfg.DataDir, "covers"))
 	// The dataset is loaded by now: a cover none of its songs names any more is dropped (a failed sweep only costs
 	// disk, the server starts anyway).
 	if stored, err := songs.CoverURLs(ctx); err != nil {

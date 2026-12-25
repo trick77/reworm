@@ -130,7 +130,7 @@ export type Card = {
   clip: Clip;
 };
 export type TrainStatsLine = { ok: number; n: number; decade: number };
-export type TrainStarted = { id: string; card: Card; now: number };
+export type TrainStarted = { id: string; card: Card };
 export type TrainSession = {
   id: string;
   index: number;
@@ -140,11 +140,8 @@ export type TrainSession = {
     correct: number;
     answered: number;
     streak: number;
-    bestStreak: number;
     learning: number;
-    xp: number;
   };
-  now: number;
 };
 export type Tier = "easy" | "clear" | "tight" | "exact";
 export type TrainAnswer = {
@@ -155,7 +152,6 @@ export type TrainAnswer = {
   next: Card | null;
   // set when next is null because the next card failed to load (the answer is saved): GET the session to retry
   nextError: null | "previews_unavailable" | "internal";
-  now: number;
 };
 export type TrainSummary = {
   correct: number;

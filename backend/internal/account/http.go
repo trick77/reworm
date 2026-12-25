@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/trick77/ship/kit/auth"
 	"github.com/trick77/ship/kit/httpx"
 	"github.com/trick77/ship/kit/secret"
 
@@ -68,7 +69,7 @@ FROM devices d JOIN profiles p ON p.id = d.profile_id WHERE d.id = ?`, deviceID)
 func (s *Service) answerMe(w http.ResponseWriter, r *http.Request, status int, deviceID string) {
 	id, err := s.identity(r.Context(), deviceID)
 	if err == nil {
-		err = s.issue(w, id.DeviceID, id.Admin)
+		err = s.sessions.Issue(w, auth.Claims{Subject: id.DeviceID})
 	}
 	if err != nil {
 		api.WriteError(w, r, err)

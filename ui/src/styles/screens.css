@@ -32,15 +32,9 @@
   margin: 0 auto;
 }
 .hero {
-  --ring: #231b16;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(
-    150deg,
-    #2e211a 0%,
-    var(--ring) 55%,
-    #1d1714 100%
-  );
+  background: linear-gradient(150deg, #2e211a 0%, #231b16 55%, #1d1714 100%);
   border: 1px solid #3d2c22;
 }
 .hero::after {
@@ -107,7 +101,7 @@
   margin-left: -10px;
 }
 .stack .avatar {
-  box-shadow: 0 0 0 2px var(--ring, var(--panel));
+  box-shadow: 0 0 0 2px var(--panel);
 }
 .buckets {
   display: flex;
@@ -201,10 +195,6 @@
   flex: none;
   font-size: 18px;
 }
-.opt .ic svg {
-  width: 22px;
-  height: 22px;
-}
 .opt .t {
   font-weight: 640;
   font-size: 15px;
@@ -289,12 +279,10 @@
   background: none;
   pointer-events: none;
   appearance: none;
-  -webkit-appearance: none;
 }
 .years input::-webkit-slider-thumb {
   pointer-events: auto;
   appearance: none;
-  -webkit-appearance: none;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -742,11 +730,8 @@
   padding: 4px 10px 4px 4px;
   border-radius: 999px;
   background: var(--panel2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--jade);
   font-size: 13px;
-}
-.vote.in {
-  border-color: var(--jade);
 }
 .overlay {
   position: absolute;
@@ -756,13 +741,6 @@
   place-items: center;
   background: #13110fcc;
   text-align: center;
-}
-.conn {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 25;
 }
 
 /* pad extras */

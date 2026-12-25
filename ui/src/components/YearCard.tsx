@@ -55,15 +55,14 @@ function ownsKeys(t: EventTarget | null): boolean {
 }
 
 // YearCard is the big proposed year. With onAnswer it is the answer: swipe left (earlier), up (spot on) or
-// right (later), keys ← space/↑ → when `keyboard` is on (one card per screen), and the button row when
-// `choices` is on. Without onAnswer it is display only (the stage). Key it per card: a flown card stays gone.
+// right (later), the button row, and keys ← space/↑ → when `keyboard` is on (one card per screen).
+// Without onAnswer it is display only (the stage). Key it per card: a flown card stays gone.
 export function YearCard({
   year,
   question = "Released …",
   hint = "swipe ← earlier · ↑ spot on · later →",
   onAnswer,
   keyboard,
-  choices,
   className,
 }: {
   year: ReactNode;
@@ -71,7 +70,6 @@ export function YearCard({
   hint?: ReactNode;
   onAnswer?: (c: Choice) => void;
   keyboard?: boolean;
-  choices?: boolean;
   className?: string;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -184,7 +182,7 @@ export function YearCard({
         <div className="y">{year}</div>
         {hint && <div className="hint">{hint}</div>}
       </div>
-      {choices && onAnswer && (
+      {onAnswer && (
         <AnswerPad onAnswer={fly} disabled={!!flying} keys={!!keyboard} />
       )}
     </>

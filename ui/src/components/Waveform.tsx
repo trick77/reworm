@@ -60,24 +60,22 @@ export function ClipTime({
 }: {
   pos: number;
   total: number;
-  level?: number;
-  note?: string;
+  level: number;
+  note: string;
 }) {
   return (
     <div className="time num">
       <span>{clock(pos)}</span>
-      {level != null && (
-        <span className="volrow" title="Volume: fades in 1.5 s, out 0.8 s">
-          {note}
-          <span className="vb">
-            <i
-              style={{
-                width: `${Math.round(unit(level) * 100)}%`,
-              }}
-            />
-          </span>
+      <span className="volrow" title="Volume: fades in 1.5 s, out 0.8 s">
+        {note}
+        <span className="vb">
+          <i
+            style={{
+              width: `${Math.round(unit(level) * 100)}%`,
+            }}
+          />
         </span>
-      )}
+      </span>
       <span>{clock(total)}</span>
     </div>
   );
