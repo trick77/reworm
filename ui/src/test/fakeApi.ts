@@ -126,8 +126,13 @@ export const FAKE_SONGS: FakeSong[] = [
   },
 ];
 
+const deckSets = (rows: [string, string, number, number, number][]) =>
+  rows.map(([id, name, count, from, to]) => ({ id, name, count, from, to }));
+const deckGroups = (rows: [string, string, number][]) =>
+  rows.map(([id, name, count]) => ({ id, name, count }));
+
 export const FAKE_DECKS: Decks = {
-  sets: [
+  sets: deckSets([
     ["essentials", "Essentials", 308, 1908, 2021],
     ["megamix", "Mega Mix", 500, 1950, 2024],
     ["rock", "Rock Anthems", 308, 1954, 2024],
@@ -139,14 +144,8 @@ export const FAKE_DECKS: Decks = {
     ["screen", "Screen Hits", 154, 1939, 2023],
     ["xmas", "Christmas Hits", 154, 1941, 2023],
     ["radio", "Radio Gold", 154, 1955, 2023],
-  ].map(([id, name, count, from, to]) => ({
-    id: id as string,
-    name: name as string,
-    count: count as number,
-    from: from as number,
-    to: to as number,
-  })),
-  categories: [
+  ]),
+  categories: deckGroups([
     ["smash", "Smash Hits", 500],
     ["ones", "Number ones", 320],
     ["ever", "Evergreens", 40],
@@ -156,12 +155,8 @@ export const FAKE_DECKS: Decks = {
     ["partycat", "Party", 180],
     ["swiss", "Swiss charts", 200],
     ["esc", "Eurovision", 120],
-  ].map(([id, name, count]) => ({
-    id: id as string,
-    name: name as string,
-    count: count as number,
-  })),
-  genres: [
+  ]),
+  genres: deckGroups([
     ["general", "General", 4200],
     ["pop", "Pop", 1400],
     ["rockg", "Rock", 900],
@@ -171,11 +166,7 @@ export const FAKE_DECKS: Decks = {
     ["soul", "R&B / Soul", 420],
     ["dance", "Dance / Electronic", 360],
     ["chanson", "French chanson", 90],
-  ].map(([id, name, count]) => ({
-    id: id as string,
-    name: name as string,
-    count: count as number,
-  })),
+  ]),
 };
 
 const ROUND_MS = 15_000;
@@ -223,7 +214,6 @@ type FakeRoom = {
   hostDevice: string;
   songs: FakeSong[];
   song: FakeSong | null;
-  pausedFrom: string | null;
   pausedAt: number;
   kicked: Set<string>;
   subs: Set<RoomHandlers>;
@@ -252,6 +242,18 @@ const nextId = (p: string) => `${p}${++seq}`;
 function clipOf(s: FakeSong, length: number): Clip {
   return { previewUrl: s.preview, from: 0, length };
 }
+
+// plain is the song as the server sends it, without the clip
+const plain = (s: FakeSong): Song => ({
+  id: s.id,
+  artist: s.artist,
+  title: s.title,
+  year: s.year,
+  coverUrl: s.art ?? null,
+});
+
+const rightAnswer = (year: number, shown: number): Choice =>
+  year === shown ? "exact" : year < shown ? "earlier" : "later";
 
 export class FakeWorld {
   profiles = new Map<string, Profile & { admin: boolean }>();
@@ -416,9 +418,7 @@ export class FakeWorld {
   // correct is the right years-mode answer for the round now.
   correct(code: string): Choice {
     const r = this.room(code);
-    const y = r.song!.year;
-    const p = r.state.round!.proposedYear!;
-    return y === p ? "exact" : y < p ? "earlier" : "later";
+    return rightAnswer(r.song!.year, r.state.round!.proposedYear!);
   }
 
   // close drops a room: every subscriber hears the 404 a reconnect would get.
@@ -455,7 +455,6 @@ export class FakeWorld {
       hostDevice: deviceId,
       songs: songs.length ? songs : this.songs,
       song: null,
-      pausedFrom: null,
       pausedAt: 0,
       kicked: new Set(),
       subs: new Set(),
@@ -536,13 +535,7 @@ export class FakeWorld {
     const w = st.players.find((p) => p.id === winnerId);
     if (w) w.score += points;
     st.round.result = {
-      song: {
-        id: r.song.id,
-        artist: r.song.artist,
-        title: r.song.title,
-        year: r.song.year,
-        coverUrl: r.song.art ?? null,
-      },
+      song: plain(r.song),
       winnerId: w ? w.id : null,
       points: w ? points : 0,
       photoFinish: st.round.result?.photoFinish ?? [],
@@ -560,16 +553,7 @@ export class FakeWorld {
     const p = st.players.find((x) => x.id === playerId)!;
     if (p.state === "late") return fail(409, "late");
     if (p.state !== "thinking") return fail(409, "already_answered");
-    const rd = st.round!;
-    const y = r.song!.year;
-    const shown = rd.proposedYear!;
-    const right =
-      choice === "exact"
-        ? y === shown
-        : choice === "earlier"
-          ? y < shown
-          : y > shown;
-    if (!right) {
+    if (choice !== rightAnswer(r.song!.year, st.round!.proposedYear!)) {
       p.state = "out";
       if (st.players.every((x) => x.state === "out"))
         this.endRound(code, null, 0);
@@ -610,16 +594,9 @@ export class FakeWorld {
     ) {
       st.phase = "judging";
       rd.judgeEndsAt = Date.now() + 20_000;
-      const s = r.song!;
       // judging needs the song in view: the fake hands it out with the result still open
       rd.result = {
-        song: {
-          id: s.id,
-          artist: s.artist,
-          title: s.title,
-          year: s.year,
-          coverUrl: s.art ?? null,
-        },
+        song: plain(r.song!),
         winnerId: null,
         points: 0,
         photoFinish: [],
@@ -678,7 +655,6 @@ export class FakeWorld {
         )
           return fail(409, "wrong_phase");
         clearTimeout(r.timer);
-        r.pausedFrom = st.phase;
         st.pausedFrom = st.phase;
         r.pausedAt = Date.now();
         st.phase = "paused";
@@ -686,7 +662,7 @@ export class FakeWorld {
       case "resume": {
         if (st.phase !== "paused") return fail(409, "wrong_phase");
         const gap = Date.now() - r.pausedAt;
-        st.phase = (r.pausedFrom ?? "playing") as RoomState["phase"];
+        st.phase = st.pausedFrom ?? "playing";
         delete st.pausedFrom;
         if (st.round && st.phase === "playing") {
           st.round.endsAt += gap;
@@ -710,7 +686,6 @@ export class FakeWorld {
         st.round = null;
         st.nextClip = null;
         delete st.pausedFrom;
-        r.pausedFrom = null;
         st.phase = "lobby";
         break;
     }
@@ -768,9 +743,7 @@ export class FakeWorld {
       correct = diff <= 1;
     } else {
       diff = Math.abs(shown! - y);
-      const c = b.choice;
-      correct =
-        c === "exact" ? y === shown : c === "earlier" ? y < shown! : y > shown!;
+      correct = b.choice === rightAnswer(y, shown!);
     }
     const tier: Tier =
       diff === 0 ? "exact" : diff <= 3 ? "tight" : diff <= 9 ? "clear" : "easy";
@@ -801,18 +774,11 @@ export class FakeWorld {
       });
     }
     ses.index++;
-    const s = cur.song;
     return {
       correct,
       tier,
       xp,
-      song: {
-        id: s.id,
-        artist: s.artist,
-        title: s.title,
-        year: s.year,
-        coverUrl: s.art ?? null,
-      },
+      song: plain(cur.song),
       next: ses.queue[ses.index]?.card ?? null,
       nextError: null,
     };
@@ -828,13 +794,6 @@ export class FakeWorld {
       if (r.ok) v.ok++;
       by.set(d, v);
     }
-    const plain = (s: FakeSong): Song => ({
-      id: s.id,
-      artist: s.artist,
-      title: s.title,
-      year: s.year,
-      coverUrl: s.art ?? null,
-    });
     return {
       correct: ses.results.filter((r) => r.ok).length,
       total: ses.results.length,
@@ -1184,14 +1143,7 @@ export class FakeApi implements Api {
   trainAnswer = (
     id: string,
     b: { cardId: string; choice?: Choice; year?: number },
-  ) =>
-    this.paired("trainAnswer", () => {
-      try {
-        return ok(this.world.trainAnswer(id, b));
-      } catch (e) {
-        return Promise.reject(e);
-      }
-    });
+  ) => this.paired("trainAnswer", () => ok(this.world.trainAnswer(id, b)));
   trainSummary = (id: string) =>
     this.paired("trainSummary", () => ok(this.world.trainSummary(id)));
   trainStats = () => this.paired("trainStats", () => ok(this.world.stats));

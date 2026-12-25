@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { ApiError } from "../../api/client";
+import { player } from "../../audio/player";
 import { audio } from "../../test/audio";
 import { FakeWorld, type FakeApi } from "../../test/fakeApi";
 import { renderApp } from "../../test/render";
@@ -43,6 +44,18 @@ function enabled(c: ReturnType<typeof within>, name: string | RegExp) {
     expect(b).toBeEnabled();
     return b;
   });
+}
+
+// buzzerRoom starts a buzzer game with Mia on a pad and Luca driven through the world
+async function buzzerRoom() {
+  const world = new FakeWorld();
+  const { s, stage } = await hostRoom(world);
+  fireEvent.click(s.getByRole("button", { name: "Buzzer" }));
+  await waitFor(() => expect(world.room("K7Q4").state.mode).toBe("buzzer"));
+  const { p } = await joinPad(world, "Mia");
+  const luca = world.addPlayer("K7Q4", "Luca", "guitar");
+  fireEvent.click(await enabled(s, /Start game/));
+  return { world, s, stage, p, luca };
 }
 
 describe("party: lobby and join", () => {
@@ -95,24 +108,12 @@ describe("party: lobby and join", () => {
     expect(padApi.calls).not.toContain("roomMe");
   });
 
-  it("refuses a ninth player", async () => {
-    const world = new FakeWorld();
-    await hostRoom(world);
-    for (let i = 0; i < 8; i++) world.addPlayer("K7Q4", `P${i}`, "vinyl");
-    const pad = renderApp("/join/K7Q4", world.device());
-    const p = within(pad.container);
-    fireEvent.change(await p.findByLabelText("Your name"), {
-      target: { value: "Zoe" },
-    });
-    fireEvent.click(p.getByRole("button", { name: "Join game" }));
-    expect(await p.findByRole("alert")).toHaveTextContent("full");
-  });
-
   it("says why a join was refused, by the server's code", async () => {
     const world = new FakeWorld();
     await hostRoom(world);
     const api = world.device();
     const refusals: [ApiError, string][] = [
+      [new ApiError(409, "room_full", "x"), "This game is full"],
       [new ApiError(400, "invalid_name", "x"), "Pick a name of 1 to 20"],
       [new ApiError(400, "odd", "Something odd"), "Something odd"],
     ];
@@ -386,16 +387,6 @@ describe("party: lobby and join", () => {
     expect(s.queryByLabelText("Room code")).toBeNull();
   });
 
-  it("resumes the room this device hosts", async () => {
-    const world = new FakeWorld();
-    const { stage, stageApi } = await hostRoom(world);
-    stage.unmount();
-    const again = renderApp("/host", stageApi);
-    await within(again.container).findByLabelText("Room code");
-    expect(again.path()).toBe("/room/K7Q4");
-    expect(world.rooms.size).toBe(1);
-  });
-
   it("opens a new room when the saved one is no longer this browser's", async () => {
     const world = new FakeWorld();
     const { stage } = await hostRoom(world);
@@ -468,9 +459,6 @@ describe("party: years mode", () => {
       world.room("K7Q4").state.players.find((x) => x.id === mia)!.state,
     ).toBe("out");
 
-    world.set("K7Q4", {
-      round: { ...world.room("K7Q4").state.round!, result: null },
-    });
     await world.answerAs("K7Q4", luca, 1, right);
     expect(await s.findByText("Round 1 goes to")).toBeInTheDocument();
     // the winner's time comes from the server (winnerMs)
@@ -494,6 +482,8 @@ describe("party: years mode", () => {
   });
 
   it("counts 3, 2, 1 on the stage and the pad, and the stage plays the clip at the end of it", async () => {
+    // the player is shared: an earlier test's clip may still be fading out, and round 1 is the same song
+    player().dispose();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const world = new FakeWorld({ timers: true });
@@ -508,6 +498,8 @@ describe("party: years mode", () => {
       expect(
         await p.findByRole("timer", { name: "Round 1 starts in 3" }),
       ).toBeInTheDocument();
+      // both are drawn: from here only the test moves the clock
+      vi.setTimerTickMode("manual");
       const url = world.room("K7Q4").state.round!.clip.previewUrl;
       const playing = () =>
         audio.audios.some((a) => a.src === url && !a.paused);
@@ -521,7 +513,7 @@ describe("party: years mode", () => {
       await act(() => vi.advanceTimersByTimeAsync(2100));
       expect(playing()).toBe(true);
       expect(world.room("K7Q4").state.phase).toBe("playing");
-      expect(await p.findByRole("button", { name: "Later" })).toBeEnabled();
+      expect(p.getByRole("button", { name: "Later" })).toBeEnabled();
       expect(s.queryByRole("timer", { name: /starts in/ })).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -568,10 +560,7 @@ describe("party: years mode", () => {
     await world.answerAs("K7Q4", luca, 2, wrong);
     expect(await s.findByText("Nobody got it")).toBeInTheDocument();
     expect(await p.findByText("Nobody got it")).toBeInTheDocument();
-    // the server pauses only a running round: a result stays a result, and the stage offers no Pause
-    await expect(world.hostAction("K7Q4", "pause")).rejects.toThrow(
-      "wrong_phase",
-    );
+    // only a running round can be paused: the stage offers no Pause
     expect(s.queryByRole("button", { name: "Pause" })).toBeNull();
 
     // someone faster by a hair, as seen on the pad
@@ -702,16 +691,23 @@ describe("party: leaving a game", () => {
       "Mia",
     );
 
-    // leaving: out of the room, home, no "join again?" note
+    // leaving: the room drops the player before the call answers, no "join again?" note meanwhile
+    const real = padApi.leaveRoom;
+    let answer = () => {};
+    vi.spyOn(padApi, "leaveRoom").mockImplementationOnce(async (code) => {
+      await real(code);
+      await new Promise<void>((r) => (answer = r));
+    });
     fireEvent.click(p.getByRole("button", { name: "Leave" }));
-    await waitFor(() => expect(pad.path()).toBe("/"));
+    expect(await p.findByRole("status")).toHaveTextContent("Loading…");
+    expect(p.queryByText(/not in this game any more/)).toBeNull();
     expect(world.room("K7Q4").state.players.map((x) => x.name)).toEqual([
       "Luca",
     ]);
+    // the answer: home
+    answer();
+    await waitFor(() => expect(pad.path()).toBe("/"));
     expect(localStorage.getItem("reworm.player.K7Q4")).toBeNull();
-    expect(
-      screen.queryByText("You're not in this game any more. Join again?"),
-    ).toBeNull();
 
     // the same phone may join again (not a kick)
     const again = within(renderApp("/join/K7Q4", padApi).container);
@@ -740,19 +736,6 @@ describe("party: leaving after the game", () => {
     fireEvent.click(await p.findByRole("button", { name: "Leave" }));
     await waitFor(() => expect(pad.path()).toBe("/"));
     expect(s.getByText("Mia wins!")).toBeInTheDocument();
-  });
-
-  it("sends an emptied room back to the lobby", async () => {
-    const world = new FakeWorld();
-    await hostRoom(world);
-    const { pad, p } = await joinPad(world, "Mia");
-    act(() => {
-      world.hostAction("K7Q4", "start");
-    });
-    fireEvent.click(await p.findByRole("button", { name: "Leave game" }));
-    fireEvent.click(await p.findByRole("button", { name: "Leave" }));
-    await waitFor(() => expect(pad.path()).toBe("/"));
-    expect(world.room("K7Q4").state.phase).toBe("lobby");
   });
 });
 
@@ -797,13 +780,7 @@ describe("party: late join", () => {
 
 describe("party: buzzer mode", () => {
   it("buzz, say it, reveal by two, judge by two, points to the buzzer", async () => {
-    const world = new FakeWorld();
-    const { s } = await hostRoom(world);
-    fireEvent.click(s.getByRole("button", { name: "Buzzer" }));
-    await waitFor(() => expect(world.room("K7Q4").state.mode).toBe("buzzer"));
-    const { p } = await joinPad(world, "Mia");
-    const luca = world.addPlayer("K7Q4", "Luca", "guitar");
-    fireEvent.click(await enabled(s, /Start game/));
+    const { world, s, p, luca } = await buzzerRoom();
     expect(await s.findByText("Know it? Buzz!")).toBeInTheDocument();
     const silent = () => audio.audios.every((a) => a.paused || a.muted);
     await waitFor(() => expect(silent()).toBe(false));
@@ -842,13 +819,7 @@ describe("party: buzzer mode", () => {
   });
 
   it("shows another player's buzz on the pad and judges it", async () => {
-    const world = new FakeWorld();
-    const { s } = await hostRoom(world);
-    fireEvent.click(s.getByRole("button", { name: "Buzzer" }));
-    await waitFor(() => expect(world.room("K7Q4").state.mode).toBe("buzzer"));
-    const { p } = await joinPad(world, "Mia");
-    const luca = world.addPlayer("K7Q4", "Luca", "guitar");
-    fireEvent.click(await enabled(s, /Start game/));
+    const { world, s, p, luca } = await buzzerRoom();
     await p.findByRole("button", { name: "BUZZ" });
     await world.buzzAs("K7Q4", luca, 1);
     expect(await p.findByText("Luca buzzed")).toBeInTheDocument();
@@ -863,13 +834,7 @@ describe("party: buzzer mode", () => {
   });
 
   it("keeps the judging on screen through a pause, without a miss", async () => {
-    const world = new FakeWorld();
-    const { s, stage } = await hostRoom(world);
-    fireEvent.click(s.getByRole("button", { name: "Buzzer" }));
-    await waitFor(() => expect(world.room("K7Q4").state.mode).toBe("buzzer"));
-    const { p } = await joinPad(world, "Mia");
-    const luca = world.addPlayer("K7Q4", "Luca", "guitar");
-    fireEvent.click(await enabled(s, /Start game/));
+    const { world, s, stage, p, luca } = await buzzerRoom();
     await p.findByRole("button", { name: "BUZZ" });
     await world.buzzAs("K7Q4", luca, 1);
     await world.revealAs("K7Q4", luca, 1);

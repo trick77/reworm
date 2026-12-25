@@ -9,7 +9,7 @@ import {
 } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Choice, RoomState } from "../src/api/types";
+import type { Choice, Clip, RoomState } from "../src/api/types";
 import { songOf, type FixtureSong } from "./songs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -88,13 +88,15 @@ export async function roomState(page: Page, code: string): Promise<RoomState> {
   return (await r.json()) as RoomState;
 }
 
-// round is the running round's song (from its dev clip URL) and the right answer to its proposed year.
-export function round(s: RoomState): {
+// round is the running round's song and answers.
+export const round = (s: RoomState) => answerTo(s.round!);
+
+// answerTo is a round's or a training card's song (from its dev clip URL) and the right answer to its proposed year.
+export function answerTo(r: { clip: Clip; proposedYear?: number }): {
   song: FixtureSong;
   right: Choice;
   wrong: Choice;
 } {
-  const r = s.round!;
   const song = songOf(r.clip.previewUrl);
   const shown = r.proposedYear;
   const right: Choice =
@@ -175,7 +177,6 @@ export async function hostRoom(browser: Browser, { admin = true } = {}) {
 
 export type Pad = { name: string; page: Page };
 
-// joinPhone opens the join URL on a new phone and joins with a name and an avatar.
 export async function joinPhone(
   browser: Browser,
   join: string,
@@ -191,7 +192,6 @@ export async function joinPhone(
   return { name, page };
 }
 
-// party hosts a room and joins the given phones.
 export async function party(browser: Browser, players: [string, string][]) {
   const room = await hostRoom(browser);
   const pads: Pad[] = [];

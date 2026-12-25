@@ -1,18 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { fakeEnv } from "../audio/fakes";
+import { audio } from "../test/audio";
 import Gallery from "./Gallery";
-
-// The gallery's audio demo plays through the shared player; give it fakes instead of jsdom's media.
-const fake = fakeEnv();
-vi.mock("../audio/player", async (orig) => {
-  const mod = await orig<typeof import("../audio/player")>();
-  let p: InstanceType<typeof mod.PreviewPlayer> | null = null;
-  return {
-    ...mod,
-    player: () =>
-      (p ??= new mod.PreviewPlayer({ engine: "webaudio", env: fake.env })),
-  };
-});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,7 +50,7 @@ describe("Gallery", () => {
     const card = screen.getByText("Next").closest(".card") as HTMLElement;
     const ctl = within(card);
     fireEvent.click(ctl.getByRole("button", { name: "Play" }));
-    const el = fake.audios.at(-1)!;
+    const el = audio.audios.at(-1)!;
     expect(el.src).toContain("audio-ssl.itunes.apple.com");
     expect(ctl.getByText(/Like a Prayer/)).toBeInTheDocument();
     fireEvent.click(ctl.getByRole("button", { name: "Pause" }));

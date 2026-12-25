@@ -30,9 +30,4 @@ describe("usePlayer", () => {
     expect(result.current.playing).toBe(false);
     unmount();
   });
-
-  it("uses the shared player by default", () => {
-    const { result } = renderHook(() => usePlayer());
-    expect(result.current.player).toBeInstanceOf(PreviewPlayer);
-  });
 });

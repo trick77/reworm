@@ -115,7 +115,11 @@ export class FakeAudio extends Events {
 }
 
 export function fakeEnv(
-  opts: { webAudio?: boolean; volumeWorks?: boolean } = {},
+  opts: {
+    webAudio?: boolean;
+    volumeWorks?: boolean;
+    rejectPlay?: boolean;
+  } = {},
 ) {
   const audios: FakeAudio[] = [];
   const ctxs: FakeContext[] = [];
@@ -125,6 +129,7 @@ export function fakeEnv(
     createAudio: () => {
       const a = new FakeAudio();
       a.volumeWorks = opts.volumeWorks ?? true;
+      a.rejectPlay = opts.rejectPlay ?? false;
       audios.push(a);
       return a as unknown as HTMLAudioElement;
     },
