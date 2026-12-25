@@ -2,8 +2,8 @@
 // drill of the misses.
 import { expect, test, type Page } from "@playwright/test";
 import type { Choice, TrainSession } from "../src/api/types";
-import { closeDevices, device, LABEL, shot } from "./helpers";
-import { songOf, type FixtureSong } from "./songs";
+import { answerTo, closeDevices, device, LABEL, shot } from "./helpers";
+import type { FixtureSong } from "./songs";
 
 test.afterEach(closeDevices);
 
@@ -12,17 +12,7 @@ async function card(page: Page, id: string) {
   const r = await page.request.get(`api/train/sessions/${id}`);
   expect(r.ok()).toBe(true);
   const s = (await r.json()) as TrainSession;
-  const c = s.card!;
-  const song = songOf(c.clip.previewUrl);
-  const p = c.proposedYear!;
-  const right: Choice =
-    song.year === p ? "exact" : song.year < p ? "earlier" : "later";
-  return {
-    s,
-    song,
-    right,
-    wrong: (right === "later" ? "earlier" : "later") as Choice,
-  };
+  return { s, ...answerTo(s.card!) };
 }
 
 // swipe drags the year card: left earlier, up spot on, right later.

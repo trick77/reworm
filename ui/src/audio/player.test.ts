@@ -5,7 +5,6 @@ import {
   PreviewPlayer,
   defaultEngine,
   defaultPrefetch,
-  player,
   saveEngine,
   setAudioSession,
   silentWav,
@@ -161,17 +160,8 @@ describe("PreviewPlayer, webaudio engine", () => {
   });
 
   it("marks the clip stopped when play is refused", async () => {
-    const f = fakeEnv();
-    const p = new PreviewPlayer({
-      env: {
-        ...f.env,
-        createAudio: () => {
-          const el = f.env.createAudio();
-          (el as unknown as { rejectPlay: boolean }).rejectPlay = true;
-          return el;
-        },
-      },
-    });
+    const f = fakeEnv({ rejectPlay: true });
+    const p = new PreviewPlayer({ env: f.env });
     p.play(A);
     await vi.advanceTimersByTimeAsync(0);
     expect(p.state().playing).toBe(false);
@@ -199,17 +189,8 @@ describe("PreviewPlayer, webaudio engine", () => {
   });
 
   it("unlock unmutes quietly when the play is refused", async () => {
-    const f = fakeEnv();
-    const p = new PreviewPlayer({
-      env: {
-        ...f.env,
-        createAudio: () => {
-          const el = f.env.createAudio();
-          (el as unknown as { rejectPlay: boolean }).rejectPlay = true;
-          return el;
-        },
-      },
-    });
+    const f = fakeEnv({ rejectPlay: true });
+    const p = new PreviewPlayer({ env: f.env });
     p.unlock();
     await vi.advanceTimersByTimeAsync(0);
     expect(f.audios.map((el) => el.muted)).toEqual([false, false]);
@@ -536,7 +517,10 @@ describe("helpers", () => {
     expect(defaultPrefetch()).toBe(false);
   });
 
-  it("player is one shared instance", () => {
+  it("player is one shared instance", async () => {
+    // the real module: setup.ts mocks player() for every test file
+    const { player } =
+      await vi.importActual<typeof import("./player")>("./player");
     expect(player()).toBe(player());
   });
 });

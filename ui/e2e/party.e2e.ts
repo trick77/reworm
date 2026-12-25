@@ -26,7 +26,6 @@ const PLAYERS: [string, string][] = [
   ["Sarah", "Disco Dot"],
 ];
 
-// strip is a player's tile in the stage's player strip.
 const strip = (stage: Page, name: string) =>
   stage.locator(".strip .p").filter({ hasText: name });
 

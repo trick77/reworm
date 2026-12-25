@@ -7,10 +7,10 @@ import {
   LAG_MS,
   PROBE_MS,
   RESUME_MS,
-  streamId,
   transient,
   WATCHDOG_MS,
   type EventSourceLike,
+  type HttpEnv,
 } from "./client";
 import { secondsLeft, serverNow, syncServerClock } from "./clock";
 import type { RoomState } from "./types";
@@ -59,6 +59,9 @@ class FakeES implements EventSourceLike {
     (this.ls.get(type) ?? []).forEach((f) => f(e));
   }
 }
+
+const apiWith = (fetch: HttpEnv["fetch"]) =>
+  new HttpApi({ fetch, eventSource: (u) => new FakeES(u) });
 
 const state = (phase: RoomState["phase"], n = 0, seq = 1): RoomState => ({
   code: "K7Q4",
@@ -138,10 +141,7 @@ describe("HttpApi calls", () => {
       status: 200,
       text: () => Promise.reject(new TypeError("aborted")),
     } as unknown as Response;
-    const api2 = new HttpApi({
-      fetch: () => Promise.resolve(cut),
-      eventSource: (u) => new FakeES(u),
-    });
+    const api2 = apiWith(() => Promise.resolve(cut));
     await expect(api2.decks()).rejects.toMatchObject({
       status: 0,
       code: "network",
@@ -504,10 +504,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
 
   it("falls back to long polling when the first state misses the probe, also without `open`", async () => {
     const w = waiter(state("lobby", 0, 1));
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const seen: number[] = [];
     const live: boolean[] = [];
     const stop = api.subscribeRoom("K7Q4", {
@@ -539,10 +536,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
 
   it("only reconnects when the page slept: hidden, back a moment ago, or its timer fired late", async () => {
     const w = waiter(state("lobby", 0, 1));
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const stop = api.subscribeRoom("K7Q4", { onState: () => {} });
     FakeES.all[0].fire("state", state("lobby", 0, 1));
     // hidden: the watchdog runs out, the stream is reopened, no polling
@@ -569,10 +563,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
   it("does not count old states that arrive right after the page came back", async () => {
     const snap = { ...state("lobby", 0, 1), now: Date.now() };
     const w = waiter(snap);
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const stop = api.subscribeRoom("K7Q4", { onState: () => {} });
     await vi.advanceTimersByTimeAsync(0);
     document.dispatchEvent(new Event("visibilitychange"));
@@ -585,10 +576,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
 
   it("keeps the stream while pings come, falls back when everything stops", async () => {
     const w = waiter(state("lobby", 0, 1));
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const stop = api.subscribeRoom("K7Q4", { onState: () => {} });
     const es = FakeES.all[0];
     es.fire("state", state("lobby", 0, 1));
@@ -607,10 +595,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
     const t = Date.now();
     const snap = { ...state("lobby", 0, 1), now: t };
     const w = waiter(snap);
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const seen: number[] = [];
     const stop = api.subscribeRoom("K7Q4", {
       onState: (s) => seen.push(s.seq),
@@ -634,10 +619,7 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
 
   it("still reconnects a stream that drops", async () => {
     const w = waiter(state("lobby", 0, 1));
-    const api = new HttpApi({
-      fetch: w.fetch,
-      eventSource: (u) => new FakeES(u),
-    });
+    const api = apiWith(w.fetch);
     const stop = api.subscribeRoom("K7Q4", { onState: () => {} });
     FakeES.all[0].fire("error");
     await vi.advanceTimersByTimeAsync(BACKOFF_MS);
@@ -674,11 +656,6 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
     expect(live).toEqual([false, true]);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(waits(calls)).toHaveLength(5);
-  });
-
-  it("names streams at random", () => {
-    expect(streamId()).toMatch(/^[0-9a-f]{32}$/);
-    expect(streamId()).not.toBe(streamId());
   });
 });
 

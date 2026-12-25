@@ -3,10 +3,14 @@ import { ApiError } from "../../api/client";
 import { audio } from "../../test/audio";
 import { FAKE_SONGS, FakeWorld } from "../../test/fakeApi";
 import { renderApp } from "../../test/render";
-import { FLY } from "../../components/YearCard";
-import { YEAR_MAX, YEAR_MIN } from "../../lib/prefs";
+import { allYears, defaultTraining, YEAR_MAX, YEAR_MIN } from "../../lib/prefs";
 
-const fly = () => act(() => new Promise((r) => setTimeout(r, FLY + 20)));
+// pin is a pin-the-year session of `length` songs from all years
+const pin = (length: number) => ({
+  ...defaultTraining(allYears()),
+  mode: "pin" as const,
+  length,
+});
 
 describe("training", () => {
   it("sets up a session, answers, reveals, goes on to the next card and the summary", async () => {
@@ -73,7 +77,6 @@ describe("training", () => {
     const shown = first.card.proposedYear!;
     const right = y === shown ? " " : y < shown ? "ArrowLeft" : "ArrowRight";
     fireEvent.keyDown(window, { key: right });
-    await fly();
     expect(await screen.findByText(first.song.title)).toBeInTheDocument();
     expect(screen.getByText(/XP/)).toBeInTheDocument();
     // the cover is the link the server sent (it names the cover), never one the UI builds from the id
@@ -93,7 +96,6 @@ describe("training", () => {
     fireEvent.click(
       screen.getByRole("button", { name: y2 < s2 ? /Later/ : /Earlier/ }),
     );
-    await fly();
     expect(await screen.findByText("MISS")).toBeInTheDocument();
     expect(
       screen.getByText("Back in a few cards with a different year."),
@@ -121,13 +123,7 @@ describe("training", () => {
     const world = new FakeWorld();
     world.songs = FAKE_SONGS.slice(0, 2);
     const api = world.device("p-jan");
-    const { id } = await api.startTraining({
-      deck: { sets: [], categories: [], genres: [], from: 1900, to: 2025 },
-      mode: "pin",
-      difficulty: "medium",
-      clip: { length: 20, start: "chorus" },
-      length: 2,
-    });
+    const { id } = await api.startTraining(pin(2));
     renderApp(`/train/${id}`, api);
     const dial = await screen.findByLabelText("Your year");
     fireEvent.change(dial, { target: { value: String(world.songs[0].year) } });
@@ -160,13 +156,7 @@ describe("training", () => {
     const world = new FakeWorld();
     world.songs = FAKE_SONGS.slice(0, 1);
     const api = world.device("p-jan");
-    const settings = {
-      deck: { sets: [], categories: [], genres: [], from: 1900, to: 2100 },
-      mode: "pin" as const,
-      difficulty: "medium" as const,
-      clip: { length: 20, start: "chorus" as const },
-      length: 1,
-    };
+    const settings = pin(1);
     localStorage.setItem("reworm.train", JSON.stringify(settings));
     const { id } = await api.startTraining(settings);
     renderApp(`/train/${id}`, api);
@@ -184,13 +174,7 @@ describe("training", () => {
   it("drills each missed song once, however often it was missed", async () => {
     const world = new FakeWorld();
     const api = world.device("p-jan");
-    const { id } = await api.startTraining({
-      deck: { sets: [], categories: [], genres: [], from: 1900, to: 2100 },
-      mode: "pin",
-      difficulty: "medium",
-      clip: { length: 20, start: "chorus" },
-      length: 2,
-    });
+    const { id } = await api.startTraining(pin(2));
     const real = api.trainSummary;
     api.trainSummary = async (sid) => {
       const s = await real(sid);
@@ -226,13 +210,7 @@ describe("training", () => {
   it("offers to try again when the server says the next card failed (nextError), and resumes at the session's card", async () => {
     const world = new FakeWorld();
     const api = world.device("p-jan");
-    const { id } = await api.startTraining({
-      deck: { sets: [], categories: [], genres: [], from: 1900, to: 2100 },
-      mode: "pin",
-      difficulty: "medium",
-      clip: { length: 20, start: "chorus" },
-      length: 3,
-    });
+    const { id } = await api.startTraining(pin(3));
     const real = api.trainAnswer;
     api.trainAnswer = async (sid, b) => ({
       ...(await real(sid, b)),
@@ -264,10 +242,7 @@ describe("training", () => {
     const world = new FakeWorld();
     const api = world.device("p-jan");
     const { id } = await api.startTraining({
-      deck: { sets: [], categories: [], genres: [], from: 1900, to: 2025 },
-      mode: "years",
-      difficulty: "easy",
-      clip: { length: 20, start: "chorus" },
+      ...defaultTraining(allYears()),
       length: 3,
     });
     renderApp(`/train/${id}`, api);

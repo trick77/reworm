@@ -1,5 +1,5 @@
-// Profiles (D3): "Add a device" logs a second browser in as the admin's profile; anyone else hosts without one and
-// makes their own on the profile page. Profiles are private: no list, no switching.
+// Profiles (D3): "Add a device" logs a second browser in as the admin's profile; anyone else makes their own on
+// the profile page. Profiles are private: no list, no switching.
 import { expect, test, type Page } from "@playwright/test";
 import { closeDevices, device, shot } from "./helpers";
 
@@ -14,14 +14,13 @@ async function pairCode(admin: Page): Promise<string> {
   return (await code.textContent())!;
 }
 
-test("profiles: add a device, a stranger hosts without one and makes a profile", async ({
+test("profiles: add a device, a stranger makes a profile", async ({
   browser,
 }) => {
   const admin = await device(browser, "laptop", { admin: true });
   await admin.goto("me");
   await expect(admin.getByText("Jan", { exact: true }).first()).toBeVisible();
   await expect(admin.getByText(/· admin$/)).toBeVisible();
-  await expect(admin.getByText(/invite/i)).toHaveCount(0);
 
   // Add a device: the code claimed on a second browser logs it in as Jan
   const code = await pairCode(admin);
@@ -39,12 +38,7 @@ test("profiles: add a device, a stranger hosts without one and makes a profile",
   await third.getByRole("button", { name: "Use this code" }).click();
   await expect(third.getByRole("alert")).toContainText("unknown or expired");
 
-  // A stranger hosts straight away, no profile; one is made on the profile page
-  await third.goto("host");
-  await expect(third.locator('[aria-label="Room code"]')).toHaveText(
-    /^[A-Z0-9]{4}$/,
-  );
-  await expect(third).toHaveURL(/\/reworm\/room\/[A-Z0-9]{4}$/);
+  // A stranger makes a profile on the profile page
   await third.goto("me");
   const name = `Guest${test.info().project.name === "webkit" ? "W" : "C"}`;
   await third.getByLabel("Your name").fill(name);

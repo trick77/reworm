@@ -4,7 +4,7 @@ import { AnswerPad } from "./AnswerPad";
 import { AppShell, StageScale, stageZoom } from "./AppShell";
 import { Avatar, AvatarPicker } from "./Avatar";
 import { AWARD_TIERS, AwardBadge } from "./AwardBadge";
-import { Button, Card, Chip, IconButton, Pill, Segmented } from "./Controls";
+import { Button, Card, Chip, Segmented } from "./Controls";
 import { Cover, SongHead } from "./Cover";
 import {
   Confetti,
@@ -75,19 +75,9 @@ describe("controls", () => {
     );
   });
 
-  it("IconButton, Card, Pill", () => {
-    render(
-      <>
-        <IconButton icon="x" label="Close" />
-        <Card data-testid="card" className="extra" />
-        <Pill>Room K7Q4</Pill>
-      </>,
-    );
-    expect(screen.getByRole("button", { name: "Close" })).toHaveClass(
-      "icon-btn",
-    );
+  it("Card keeps its own class beside the caller's", () => {
+    render(<Card data-testid="card" className="extra" />);
     expect(screen.getByTestId("card")).toHaveClass("card", "extra");
-    expect(screen.getByText("Room K7Q4")).toHaveClass("pill");
   });
 
   it("Chip toggles and shows a count", () => {

@@ -17,7 +17,6 @@ describe("pairing", () => {
     const fresh = world.device();
     const r = renderApp(`/pair/${code.toLowerCase()}`, fresh);
     expect(screen.getByText("Enter your code")).toBeInTheDocument();
-    expect(screen.queryByText(/invite/i)).toBeNull();
     expect(screen.getByText(/Add a device/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use this code" }));
     await waitFor(() => expect(r.path()).toBe("/"));
@@ -125,9 +124,8 @@ describe("profiles and devices", () => {
     expect(await screen.findByText("this one")).toBeInTheDocument();
     expect(screen.getByText("2 h ago")).toBeInTheDocument();
     expect(screen.getByText("3 days ago")).toBeInTheDocument();
-    // profiles are private: no list of the others, no invite
+    // profiles are private: no list of the others
     expect(screen.queryByText("Mia")).toBeNull();
-    expect(screen.queryByText(/invite/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("radio", { name: /Woofer/ }));
     await waitFor(() =>
@@ -174,7 +172,7 @@ describe("profiles and devices", () => {
     expect(
       await screen.findByText("No profile on this device yet"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/invite|pair/i)).toBeNull();
+    expect(screen.queryByText(/pair/i)).toBeNull();
     const create = screen.getByRole("button", { name: "Create my profile" });
     expect(create).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Your name"), {

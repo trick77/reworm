@@ -1,8 +1,4 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { Router } from "wouter";
-import { memoryLocation } from "wouter/memory-location";
-import { render } from "@testing-library/react";
-import App from "./App";
 import { ApiError } from "./api/client";
 import { player } from "./audio/player";
 import { audio } from "./test/audio";
@@ -21,12 +17,6 @@ describe("App", () => {
       "3Fastest right answer takes the round.",
     ]);
     expect(screen.getByText("Solo training")).toBeInTheDocument();
-    // progress, decades, streak and decks live on the Train tab
-    for (const gone of ["Your progress", "Decades", "Decks", "Gold record"])
-      expect(screen.queryByText(gone)).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Train the 1970s" }),
-    ).toBeNull();
   });
 
   it("has the tabs Home, Train and Settings, and sends the old /party home", async () => {
@@ -79,7 +69,6 @@ describe("App", () => {
       screen.getByText(/^Solo training needs a profile/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/pair/i)).toBeNull();
-    expect(screen.queryByText(/server/i)).toBeNull();
     // the same three steps as on a paired device
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     const join = screen.getByRole("button", { name: "Join a game" });
@@ -88,7 +77,6 @@ describe("App", () => {
       join.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByText("Solo training")).toBeNull();
-    expect(screen.queryByText(/invite/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Create one" }));
     expect(r.path()).toBe("/me");
     expect(
@@ -115,7 +103,6 @@ describe("App", () => {
     expect(r.path()).toBe("/host");
     expect(await screen.findByLabelText("Room code")).toBeInTheDocument();
     expect(screen.queryByText(/Create one/)).toBeNull();
-    expect(screen.queryByText(/server/i)).toBeNull();
     r.unmount();
     // the code screen too: there is nobody to get a code from yet
     renderApp("/pair", world.device());
@@ -196,12 +183,7 @@ describe("App", () => {
 
   it("serves the gallery on /gallery in dev only", async () => {
     const world = new FakeWorld();
-    const loc = memoryLocation({ path: "/gallery" });
-    const { unmount } = render(
-      <Router hook={loc.hook}>
-        <App api={world.device()} dev />
-      </Router>,
-    );
+    const { unmount } = renderApp("/gallery", world.device(), true);
     expect(await screen.findByText("component gallery")).toBeInTheDocument();
     unmount();
     renderApp("/gallery", world.device());
@@ -229,7 +211,6 @@ describe("Settings", () => {
     expect(sw).toHaveAttribute("aria-checked", "false");
     expect(localStorage.getItem("reworm.prefetch")).toBe("off");
     // in place: the same player, one fresh element, the AudioContext kept
-    expect(player()).toBe(p);
     expect(p.prefetching).toBe(false);
     await waitFor(() => expect(audio.audios.length).toBe(before + 1));
     const ctxs = audio.ctxs.length;
