@@ -5,6 +5,7 @@ import {
   browserEnv,
   HttpApi,
   LAG_MS,
+  HOST_TIMEOUT_MS,
   POLL_TIMEOUT_MS,
   PROBE_MS,
   RESUME_MS,
@@ -628,6 +629,24 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
     expect(sidOf(FakeES.all[1])).not.toBe(sidOf(FakeES.all[0]));
     expect(waits(w.calls)).toHaveLength(0);
     stop();
+  });
+
+  it("fails a host action that is never answered", async () => {
+    const fetch = vi.fn(
+      (_: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          const s = init?.signal;
+          s?.addEventListener("abort", () => reject(s.reason as Error));
+        }),
+    );
+    const failed = vi.fn();
+    apiWith(fetch).host("K7Q4", "next").catch(failed);
+    await vi.advanceTimersByTimeAsync(HOST_TIMEOUT_MS - 1);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalledWith(
+      new ApiError(0, "network", "the server did not answer"),
+    );
   });
 
   it("gives up on a poll that never comes back, and is live again with the next answer", async () => {

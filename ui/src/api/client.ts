@@ -239,8 +239,20 @@ export class HttpApi implements Api {
   roomHost = async (code: string) =>
     (await this.get<{ host?: boolean } | undefined>(`${room(code)}/host`))
       ?.host === true;
-  host = (code: string, action: HostAction) =>
-    this.post(`${room(code)}/${action}`);
+  host = (code: string, action: HostAction) => {
+    const ac = new AbortController();
+    const giveUp = setTimeout(
+      () => ac.abort(new Error("the server did not answer")),
+      HOST_TIMEOUT_MS,
+    );
+    return this.call<void>(
+      "POST",
+      `${room(code)}/${action}`,
+      {},
+      undefined,
+      ac.signal,
+    ).finally(() => clearTimeout(giveUp));
+  };
   kick = (code: string, playerId: string) =>
     this.post(`${room(code)}/kick`, { playerId });
   roomSettings = (code: string, s: RoomSettings) =>
@@ -506,6 +518,9 @@ export const HEARTBEAT_MS = 10_000;
 export const WATCHDOG_MS = 2 * HEARTBEAT_MS + 5_000;
 // POLL_TIMEOUT_MS is the server's hold of a long poll (party/service.go PollHold, 20 s) plus a slow network's slack.
 export const POLL_TIMEOUT_MS = 30_000;
+// HOST_TIMEOUT_MS ends a host action on a connection that died: its button waits for the answer. Next round and
+// Rematch may look up several clips first.
+export const HOST_TIMEOUT_MS = 30_000;
 export const LAG_MS = 2_000;
 export const LAG_EVENTS = 2;
 export const RESUME_MS = 2 * PROBE_MS; // a stream reopened on waking still gets its probe in
