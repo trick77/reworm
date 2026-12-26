@@ -5,6 +5,7 @@ import {
   browserEnv,
   HttpApi,
   LAG_MS,
+  POLL_TIMEOUT_MS,
   PROBE_MS,
   RESUME_MS,
   transient,
@@ -626,6 +627,45 @@ describe("HttpApi.subscribeRoom behind a buffering proxy", () => {
     expect(FakeES.all).toHaveLength(2);
     expect(sidOf(FakeES.all[1])).not.toBe(sidOf(FakeES.all[0]));
     expect(waits(w.calls)).toHaveLength(0);
+    stop();
+  });
+
+  it("gives up on a poll that never comes back, and is live again with the next answer", async () => {
+    let dead = false;
+    let seq = 1;
+    const { fetch: reply, calls } = fetchStub(() =>
+      Response.json(state("lobby", 0, seq++)),
+    );
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      const answer = reply(url, init);
+      // a held poll on a connection that died: no answer, no error, only the abort ends it
+      if (!url.includes("/wait?after") || !dead) {
+        dead = true;
+        return answer;
+      }
+      dead = false;
+      return new Promise<Response>((_, reject) =>
+        init!.signal!.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        ),
+      );
+    });
+    const live: boolean[] = [];
+    const stop = apiWith(fetch).subscribeRoom("K7Q4", {
+      onState: () => {},
+      onLive: (l) => live.push(l),
+    });
+    await vi.advanceTimersByTimeAsync(PROBE_MS);
+    expect(live).toEqual([false, true]);
+    expect(waits(calls)).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(POLL_TIMEOUT_MS - 1);
+    expect(live).toEqual([false, true]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(live).toEqual([false, true, false]);
+    await vi.advanceTimersByTimeAsync(BACKOFF_MS);
+    expect(live.at(-1)).toBe(true);
+    // asked without `after`: answered at once, not held in a quiet room
+    expect(waits(calls)[2]).toBe("/api/rooms/K7Q4/wait");
     stop();
   });
 

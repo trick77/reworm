@@ -374,7 +374,7 @@ export class HttpApi implements Api {
         },
       );
 
-    // poll: the first request goes without `after`, answered at once (a fresh snapshot, and live again without
+    // poll: the first request, and the first after a failure, goes without `after`, answered at once (a fresh snapshot, and live again without
     // waiting out a quiet room's hold). `cut` rides along until a poll is answered. A refusal that is no outage
     // (not transient, not 404) is reported once per run of failures.
     const poll = async (cut: string) => {
@@ -383,6 +383,8 @@ export class HttpApi implements Api {
       while (!closed) {
         const ac = new AbortController();
         poller = ac;
+        // a connection that died without a word gives neither an answer nor an error
+        const giveUp = setTimeout(() => ac.abort(), POLL_TIMEOUT_MS);
         try {
           const s = await this.wait(
             code,
@@ -411,7 +413,10 @@ export class HttpApi implements Api {
             h.onError?.(err);
           }
           setLive(false);
+          first = true;
           await new Promise((r) => (timer = setTimeout(r, backoff(attempt++))));
+        } finally {
+          clearTimeout(giveUp);
         }
       }
     };
@@ -499,6 +504,8 @@ export class HttpApi implements Api {
 export const PROBE_MS = 5_000;
 export const HEARTBEAT_MS = 10_000;
 export const WATCHDOG_MS = 2 * HEARTBEAT_MS + 5_000;
+// POLL_TIMEOUT_MS is the server's hold of a long poll (party/service.go PollHold, 20 s) plus a slow network's slack.
+export const POLL_TIMEOUT_MS = 30_000;
 export const LAG_MS = 2_000;
 export const LAG_EVENTS = 2;
 export const RESUME_MS = 2 * PROBE_MS; // a stream reopened on waking still gets its probe in
