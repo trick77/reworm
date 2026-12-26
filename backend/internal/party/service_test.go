@@ -465,6 +465,28 @@ func TestMaxRooms(t *testing.T) {
 	wantProblem(t, err, "too_many_rooms")
 }
 
+// One address cannot open rooms until the server is full: a cookieless caller is a new host each time.
+func TestCreate_isRateLimited(t *testing.T) {
+	e := newEnv(t, &preview.Fake{})
+	for i := range createBurst {
+		// a refused room costs nothing
+		if rec := e.browser().do(http.MethodPost, "/api/rooms", Config{Mode: "quiz"}); rec.Code != http.StatusBadRequest {
+			t.Fatalf("bad config %d = %d", i, rec.Code)
+		}
+		e.createRoom(e.browser(), Config{})
+	}
+	rec := e.browser().do(http.MethodPost, "/api/rooms", Config{})
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("create past the burst = %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	e.advance(time.Hour / createsPerHour)
+	e.createRoom(e.browser(), Config{})
+	// what one address can hold before its first room idles out stays well below the server's rooms
+	if held := createBurst + createsPerHour*int(IdleTTL/time.Hour); held > MaxRooms/2 {
+		t.Errorf("one address can hold %d of %d rooms", held, MaxRooms)
+	}
+}
+
 // One room per host: a new room ends the host's earlier one, whatever its phase; other hosts' rooms stay.
 func TestCreate_oneRoomPerHost(t *testing.T) {
 	e := newEnv(t, &preview.Fake{})

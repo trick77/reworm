@@ -37,6 +37,14 @@ const GuestTTL = 12 * time.Hour
 // MaxRooms bounds the rooms held at once.
 const MaxRooms = 200
 
+// createBurst and createsPerHour bound the rooms one client address opens: hosting needs no profile, and without a
+// host cookie every request is a new host, so nothing else keeps one caller from taking all MaxRooms. Hosts behind
+// one router share it.
+const (
+	createBurst    = 30
+	createsPerHour = 30
+)
+
 // historyWindow is how far back a host's played songs go to the back of the deck.
 const historyWindow = 90 * 24 * time.Hour
 
@@ -87,6 +95,8 @@ type Service struct {
 	waits   func(http.Handler) http.Handler
 	// misses meters unknown room codes per client: guessing codes costs, playing does not.
 	misses *ratelimit.Limiter
+	// creates meters the rooms opened per client.
+	creates *ratelimit.Limiter
 
 	// countdown is each new room's lead-in before a round (Countdown; tests set 0).
 	countdown time.Duration
@@ -129,8 +139,9 @@ func New(o Options) (*Service, error) {
 	// poll from one address: reads' 5/s would refuse a busy round.
 	waitLim := ratelimit.New(ratelimit.Options{Rate: 20, Burst: 120, Now: o.Now})
 	missLim := ratelimit.New(ratelimit.Options{Rate: 10.0 / 60, Burst: 20, Now: o.Now})
+	createLim := ratelimit.New(ratelimit.Options{Rate: createsPerHour / 3600.0, Burst: createBurst, Now: o.Now})
 	return &Service{o: o, guests: g, hosts: h, join: joinLim.Middleware(o.ClientKey), actions: actLim.Middleware(o.ClientKey),
-		reads: readLim.Middleware(o.ClientKey), waits: waitLim.Middleware(o.ClientKey), misses: missLim,
+		reads: readLim.Middleware(o.ClientKey), waits: waitLim.Middleware(o.ClientKey), misses: missLim, creates: createLim,
 		rooms: map[string]*Room{}, countdown: Countdown, pollHold: PollHold}, nil
 }
 
@@ -313,7 +324,19 @@ type createResponse struct {
 
 // handleCreate opens a room for anyone: the host is whoever holds the room cookie it answers with (the earlier
 // host id when the browser hosted before, so its earlier room ends). A paired device adds its profile's history.
+// The limit counts only rooms opened: a refusal costs nothing.
 func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
+	key := s.o.ClientKey(r)
+	if ok, wait := s.creates.Take(key, 1, 0); !ok {
+		httpx.TooManyRequests(w, wait)
+		return
+	}
+	opened := false
+	defer func() {
+		if !opened {
+			s.creates.Charge(key, -1)
+		}
+	}()
 	var c Config
 	if !api.Decode(w, r, &c) {
 		return
@@ -346,6 +369,7 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		api.WriteError(w, r, err)
 		return
 	}
+	opened = true
 	httpx.WriteJSON(w, http.StatusCreated, createResponse{Code: room.code})
 }
 
