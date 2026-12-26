@@ -193,7 +193,7 @@ export function MePage() {
           )}
           <ErrorLine message={error?.message} />
           <div className="sub" style={{ fontSize: 12, marginTop: 10 }}>
-            No passwords: a device stays signed in until it goes unused for a
+            No passwords: a device stays logged in until it goes unused for a
             year. Remove a lost phone here.
           </div>
           <Button
