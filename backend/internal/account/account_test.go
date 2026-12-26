@@ -292,14 +292,14 @@ func TestCreateProfile(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create with leave = %d %s", rec.Code, rec.Body)
 	}
-	if again := decode[meJSON](t, rec); again.Profile.ID == fm.Profile.ID || again.Device.ID == fm.Device.ID {
+	if again := decode[meJSON](t, rec); again.Profile.ID == fm.Profile.ID || again.Device.ID != fm.Device.ID {
 		t.Errorf("second create = %+v", again)
 	}
 	if n := e.count(`SELECT count(*) FROM profiles WHERE id = ?`, fm.Profile.ID); n != 0 {
 		t.Errorf("stranded profile rows = %d, want 0", n)
 	}
-	if n := e.count(`SELECT count(*) FROM devices WHERE id = ?`, fm.Device.ID); n != 0 {
-		t.Errorf("old device rows = %d, want 0", n)
+	if n := e.count(`SELECT count(*) FROM devices`); n != 2 {
+		t.Errorf("devices = %d, want the admin's and the friend's", n)
 	}
 }
 
@@ -483,8 +483,8 @@ func TestClaimReplacesThePreviousDevice(t *testing.T) {
 	if rec.Code != http.StatusCreated || decode[meJSON](t, rec).Profile.ID != me.Profile.ID {
 		t.Fatal(rec.Code)
 	}
-	if n := e.count(`SELECT count(*) FROM devices WHERE id = ?`, fm.Device.ID); n != 0 {
-		t.Errorf("Mia's old device rows = %d; want 0", n)
+	if n := e.count(`SELECT count(*) FROM devices`); n != 2 {
+		t.Errorf("devices = %d; want Jan's two, no leftover of Mia's", n)
 	}
 	if n := e.count(`SELECT count(*) FROM profiles WHERE id = ?`, fm.Profile.ID); n != 0 {
 		t.Errorf("Mia's stranded profile rows = %d; want 0", n)
@@ -681,6 +681,27 @@ func TestMe_renewsTheDeviceCookie(t *testing.T) {
 	}
 	if again := decode[meJSON](t, b.do(http.MethodGet, "/api/me", nil)); again != me {
 		t.Errorf("on the renewed cookie: %+v, want %+v", again, me)
+	}
+}
+
+// Two tabs: one's GET /api/me is answered after the other made a new profile. Its renewed cookie must not sign the
+// browser out.
+func TestMe_lateRenewalAfterANewProfile(t *testing.T) {
+	e := newEnv(t)
+	e.setup(e.browser("Mac"))
+	b := e.browser("iPhone")
+	e.create(b, "Mia", "mic")
+	late := b.cookies["reworm_device"]
+	if rec := b.do(http.MethodPost, "/api/profiles", map[string]any{"name": "Eve", "avatar": "mic", "leave": true}); rec.Code != http.StatusCreated {
+		t.Fatalf("new profile = %d %s", rec.Code, rec.Body)
+	}
+	b.cookies["reworm_device"] = late
+	rec := b.do(http.MethodGet, "/api/me", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("on the late cookie: %d", rec.Code)
+	}
+	if me := decode[meJSON](t, rec); me.Profile.Name != "Eve" {
+		t.Errorf("signed in as %q, want Eve", me.Profile.Name)
 	}
 }
 

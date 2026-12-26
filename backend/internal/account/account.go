@@ -211,12 +211,11 @@ func (s *Service) Require(h func(http.ResponseWriter, *http.Request, Identity)) 
 	}
 }
 
-func (s *Service) newDevice(ctx context.Context, tx *sql.Tx, profileID, label string) (string, error) {
-	id := api.ID()
+func (s *Service) newDevice(ctx context.Context, tx *sql.Tx, id, profileID, label string) error {
 	now := s.now().UnixMilli()
 	_, err := tx.ExecContext(ctx, `INSERT INTO devices (id, profile_id, label, created_at, last_seen) VALUES (?, ?, ?, ?, ?)`,
 		id, profileID, label, now, now)
-	return id, err
+	return err
 }
 
 func (s *Service) newProfile(ctx context.Context, tx *sql.Tx, name, avatar string, admin bool) (string, error) {

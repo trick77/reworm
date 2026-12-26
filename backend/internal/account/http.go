@@ -127,8 +127,8 @@ func (s *Service) handleSetup(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			deviceID, err = s.newDevice(r.Context(), tx, pid, Label(r.UserAgent()))
-			return err
+			deviceID = api.ID()
+			return s.newDevice(r.Context(), tx, deviceID, pid, Label(r.UserAgent()))
 		})
 	}
 	if err != nil {
@@ -258,10 +258,13 @@ var (
 // attach adds this browser as a device of profileID inside tx. A browser paired before drops its old device row
 // rather than leave it listed. Its profile's last device leaving strands the profile (no list, no switching leads
 // back): refused (last_device) unless leave, then the profile goes too; the admin's last device never leaves
-// (last_admin).
+// (last_admin). The new row keeps the old one's id: a GET /api/me under way renews the cookie it came with, and
+// arriving last it would sign the browser out if that id were gone.
 func (s *Service) attach(r *http.Request, tx *sql.Tx, prev *Identity, profileID string, leave bool) (string, error) {
 	ctx := r.Context()
+	id := api.ID()
 	if prev != nil {
+		id = prev.DeviceID
 		var strand bool
 		if profileID != prev.ProfileID {
 			last, admin, err := lastDevice(ctx, tx, prev.DeviceID)
@@ -285,7 +288,7 @@ func (s *Service) attach(r *http.Request, tx *sql.Tx, prev *Identity, profileID 
 			}
 		}
 	}
-	return s.newDevice(ctx, tx, profileID, Label(r.UserAgent()))
+	return id, s.newDevice(ctx, tx, id, profileID, Label(r.UserAgent()))
 }
 
 // lastDevice reports whether deviceID is the only device of its profile, and whether that profile is the admin.
