@@ -887,6 +887,63 @@ describe("party: buzzer mode", () => {
 });
 
 describe("party: requests that fail", () => {
+  it("says why the next round did not start, until it does", async () => {
+    const world = new FakeWorld();
+    const { s, stageApi } = await hostRoom(world);
+    const { id: mia } = await joinPad(world, "Mia");
+    fireEvent.click(await enabled(s, /Start game/));
+    await s.findByRole("button", { name: "Pause" });
+    const real = stageApi.host;
+    let fail: ApiError | null = new ApiError(0, "network", "offline");
+    stageApi.host = (...a) => (fail ? Promise.reject(fail) : real(...a));
+    fireEvent.click(await enabled(s, "Pause"));
+    expect(await s.findByRole("alert")).toHaveTextContent("offline");
+    await act(() => world.answerAs("K7Q4", mia, 1, world.correct("K7Q4")));
+    const next = await enabled(s, "Next round ›");
+    // the pause that failed is no news any more
+    expect(s.queryByRole("alert")).toBeNull();
+    fail = new ApiError(503, "previews_unavailable", "no clip now");
+    fireEvent.click(next);
+    expect(await s.findByRole("alert")).toHaveTextContent("no clip now");
+    // the room moved on meanwhile: nothing to report
+    fail = new ApiError(409, "wrong_phase", "wrong phase");
+    fireEvent.click(await enabled(s, "Next round ›"));
+    await waitFor(() => expect(s.queryByRole("alert")).toBeNull());
+    fail = null;
+    fireEvent.click(await enabled(s, "Next round ›"));
+    await waitFor(() => expect(world.room("K7Q4").state.round!.n).toBe(2));
+  });
+
+  it("asks again who hosts when that failed, and gives the host its controls", async () => {
+    const world = new FakeWorld();
+    const { stage, stageApi } = await hostRoom(world);
+    stage.unmount();
+    const real = stageApi.roomHost;
+    let asks = 0;
+    stageApi.roomHost = (code) =>
+      asks++ ? real(code) : Promise.reject(new ApiError(502, "bad", "bad"));
+    const s = within(renderApp("/room/K7Q4", stageApi).container);
+    expect(await s.findByText("Checking who hosts…")).toBeInTheDocument();
+    expect(s.queryByText("The host's device starts the game.")).toBeNull();
+    expect(
+      await s.findByRole("button", { name: /Start game/ }),
+    ).toBeInTheDocument();
+    expect(asks).toBe(2);
+  });
+
+  it("joins a paired phone as its profile, without a name to type", async () => {
+    const world = new FakeWorld();
+    const { s } = await hostRoom(world);
+    const p = within(renderApp("/join/K7Q4", world.device("p-jan")).container);
+    expect(await p.findByText("You play as Jan")).toBeInTheDocument();
+    expect(p.queryByLabelText("Your name")).toBeNull();
+    expect(p.queryByRole("radio")).toBeNull();
+    fireEvent.click(p.getByRole("button", { name: "Join game" }));
+    expect(await p.findByText("You're in!")).toBeInTheDocument();
+    expect(await s.findByText("Jan")).toBeInTheDocument();
+    expect(localStorage.getItem("reworm.guest")).toBeNull();
+  });
+
   it("frees a press that failed in transit; a refusal stands", async () => {
     const world = new FakeWorld();
     const { s } = await hostRoom(world);

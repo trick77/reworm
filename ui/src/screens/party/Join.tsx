@@ -5,6 +5,7 @@ import { useLocation } from "wouter";
 import { backoff, transient, type ApiError } from "../../api/client";
 import { toApiError, useApi, useMe } from "../../api/context";
 import { avatarInfo } from "../../avatars";
+import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Controls";
 import { load, playerKey, save } from "../../lib/prefs";
 import {
@@ -45,11 +46,10 @@ function JoinForm({
   const { me } = useMe();
   const saved = load<Guest>("guest");
   const [code, setCode] = useState(given ?? "");
-  // null: untouched, so the profile (loaded later) or the last guest name fills in
-  const [typed, setName] = useState<string | null>(null);
-  const [picked, setAvatar] = useState<string | null>(null);
-  const name = typed ?? me?.profile.name ?? saved?.name ?? "";
-  const avatar = picked ?? me?.profile.avatar ?? saved?.avatar ?? "mic";
+  const [typed, setName] = useState(saved?.name ?? "");
+  const [picked, setAvatar] = useState(saved?.avatar ?? "mic");
+  // a paired device plays as its profile: the server takes no other name or avatar from it
+  const { name, avatar } = me?.profile ?? { name: typed, avatar: picked };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(note ?? null);
   const ready = code.length === 4 && name.trim().length > 0 && !busy;
@@ -61,7 +61,7 @@ function JoinForm({
     const guest = { name: name.trim(), avatar };
     api.joinRoom(code, guest).then(
       (r) => {
-        save("guest", guest);
+        if (!me) save("guest", guest);
         onJoined(code, r.playerId);
       },
       (e: unknown) => {
@@ -102,29 +102,41 @@ function JoinForm({
             onDone={join}
           />
         )}
-        <div className="sub" style={{ margin: "28px 0 8px" }}>
-          Your name
-        </div>
-        <input
-          className="input"
-          aria-label="Your name"
-          value={name}
-          maxLength={20}
-          autoComplete="nickname"
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && join()}
-          style={{ textAlign: "center", maxWidth: 260 }}
-        />
-        <div className="sub" style={{ margin: "22px 0 10px" }}>
-          Pick your avatar
-        </div>
-        <AvatarStrip value={avatar} onChange={setAvatar} />
-        <div className="sub" style={{ fontSize: 12 }}>
-          {avatarInfo(avatar).name}
-        </div>
+        {me ? (
+          <div style={{ marginTop: 28 }}>
+            <Avatar avatar={avatar} size={72} alt="" />
+            <div style={{ marginTop: 10, fontWeight: 650 }}>
+              You play as {name}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="sub" style={{ margin: "28px 0 8px" }}>
+              Your name
+            </div>
+            <input
+              className="input"
+              aria-label="Your name"
+              value={name}
+              maxLength={20}
+              autoComplete="nickname"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && join()}
+              style={{ textAlign: "center", maxWidth: 260 }}
+            />
+            <div className="sub" style={{ margin: "22px 0 10px" }}>
+              Pick your avatar
+            </div>
+            <AvatarStrip value={avatar} onChange={setAvatar} />
+            <div className="sub" style={{ fontSize: 12 }}>
+              {avatarInfo(avatar).name}
+            </div>
+          </>
+        )}
         <ErrorLine message={error} />
         <div className="sub" style={{ marginTop: 22, fontSize: 12.5 }}>
-          No account needed. Your phone won't play music — the host screen does.
+          {!me && "No account needed. "}Your phone won't play music — the host
+          screen does.
         </div>
       </div>
     </Screen>
