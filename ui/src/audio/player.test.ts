@@ -145,6 +145,43 @@ describe("PreviewPlayer, webaudio engine", () => {
     expect(audios[0].play).toHaveBeenCalledTimes(2);
   });
 
+  it("follows a pause from outside (a call, a media key), and resumes from there", async () => {
+    const { p, audios, ctxs } = setup();
+    p.play(A, { from: 5, length: 20 });
+    await vi.advanceTimersByTimeAsync(2000);
+    const seen: boolean[] = [];
+    p.onProgress((s) => seen.push(s.playing));
+    audios[0].currentTime = 9;
+    audios[0].pause(); // not the player's doing
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.state()).toMatchObject({ playing: false, pos: 4 });
+    expect(seen).toEqual([false]);
+    // pausing what is paused changes nothing; resume plays on, faded in
+    await p.pause();
+    p.resume();
+    expect(audios[0].paused).toBe(false);
+    expect(p.state()).toMatchObject({ playing: true, pos: 4 });
+    expect(ctxs[0].gain.gain.last("ramp")).toEqual(["ramp", 1, 10 + FADE_IN]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen.at(-1)).toBe(true);
+  });
+
+  it("follows the outside's own resume, but not once the app silenced the clip", async () => {
+    const { p, audios } = setup();
+    p.play(A);
+    audios[0].pause();
+    await vi.advanceTimersByTimeAsync(0);
+    void audios[0].play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.state().playing).toBe(true);
+    audios[0].pause();
+    await vi.advanceTimersByTimeAsync(0);
+    await p.fadeOut(); // the round ended meanwhile
+    void audios[0].play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.state().playing).toBe(false);
+  });
+
   it("does nothing on resume before any clip", () => {
     const { p, audios } = setup();
     p.resume();

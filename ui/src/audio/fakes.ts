@@ -100,14 +100,18 @@ export class FakeAudio extends Events {
   rejecters: ((e: Error) => void)[] = [];
   play = vi.fn(() => {
     if (this.rejectPlay) return Promise.reject(new Error("NotAllowedError"));
-    this.paused = false;
+    this.toggle(false);
     if (this.deferPlay)
       return new Promise<void>((_, reject) => this.rejecters.push(reject));
     return Promise.resolve();
   });
-  pause = vi.fn(() => {
-    this.paused = true;
-  });
+  pause = vi.fn(() => this.toggle(true));
+  // toggle fires its event later, as a browser does: the state may have moved on by then
+  private toggle(paused: boolean) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    queueMicrotask(() => this.fire(paused ? "pause" : "play"));
+  }
   load = vi.fn();
   removeAttribute = vi.fn((a: string) => {
     if (a === "src") this._src = "";

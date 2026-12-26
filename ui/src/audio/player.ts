@@ -114,6 +114,8 @@ export class PreviewPlayer {
   private fading = false;
   private ending = false;
   private ended = false;
+  // away: the browser or the system paused the clip (a call, headphones unplugged, a media key), not the player
+  private away = false;
   // bumped on every start: a play() promise of an older start may reject (AbortError) and must not stop this one
   private gen = 0;
   private fadeP: Promise<void> | null = null;
@@ -250,6 +252,7 @@ export class PreviewPlayer {
   // play/resume cuts the fade short.
   fadeOut(seconds = FADE_OUT): Promise<void> {
     const el = this.current();
+    this.away = false; // silenced by the app now: the outside's resume no longer counts
     if (this.fadeP) return this.fadeP;
     if (!el || el.paused || !this.playing) return Promise.resolve();
     this.fading = true;
@@ -348,6 +351,7 @@ export class PreviewPlayer {
   // start plays el with a fade in, from silence unless it takes back a fade out still sounding.
   private start(el: HTMLAudioElement, fromSilence = true) {
     const gen = ++this.gen;
+    this.away = false;
     el.muted = false; // an unlock's muted play may still be pending on this element
     this.fadeIn(el, fromSilence);
     this.playing = true;
@@ -479,10 +483,30 @@ export class PreviewPlayer {
       const el = this.env.createAudio();
       el.crossOrigin = "anonymous";
       el.preload = "auto";
+      el.addEventListener("pause", () => this.pausedOutside(el));
+      el.addEventListener("play", () => this.resumedOutside(el));
       this.els[i] = el;
       this.srcs[i] = null;
     }
     return this.els[i];
+  }
+
+  // pausedOutside: el paused while it should sound. Without this the player would think it still plays, and neither
+  // pause() nor resume() would do anything. The player's own pauses arrive here late and are none: another element
+  // is current, el plays again, or `playing` is off already; a clip that ran out is tick's.
+  private pausedOutside(el: HTMLAudioElement) {
+    if (el !== this.current() || !el.paused || el.ended) return;
+    if (!this.playing || this.fading) return;
+    clearInterval(this.stepT);
+    this.stopTick();
+    this.playing = false;
+    this.away = true;
+    this.emit();
+  }
+
+  // resumedOutside: what paused the clip plays it again (the call ended, the media key once more).
+  private resumedOutside(el: HTMLAudioElement) {
+    if (this.away && el === this.current() && !el.paused) this.resume();
   }
 
   private startTick() {
@@ -514,6 +538,7 @@ export class PreviewPlayer {
     this.clearTimers();
     this.current()?.pause();
     this.playing = false;
+    this.away = false;
     this.fading = false;
     this.ending = false;
   }
