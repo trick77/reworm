@@ -292,6 +292,27 @@ func previousSongs(path string) (map[string]song.Song, error) {
 	return out, nil
 }
 
+// playerToken is the web player's developer token, kept at path across runs.
+func playerToken(path string, ep Endpoints, log *slog.Logger) *applemusic.Source {
+	tokens := &applemusic.Source{BaseURL: ep.ApplePlayer, HTTP: &http.Client{Timeout: time.Minute},
+		OnNew: func(t applemusic.Token) {
+			if err := appletoken.Save(path, t); err != nil {
+				log.Warn("apple token not kept", logging.Err(err))
+			}
+		}}
+	if t, ok := appletoken.Load(path, time.Now()); ok {
+		tokens.Seed(t)
+	}
+	return tokens
+}
+
+// offlineToken stands in for the developer token offline: the client wants one before it asks the cache, whose
+// answers do not depend on it, and an expired one cannot be renewed.
+type offlineToken struct{}
+
+func (offlineToken) Token(context.Context) (string, error) { return "offline", nil }
+func (offlineToken) Invalidate(string)                     {}
+
 // newPipeline wires the clients: every answer through the disk cache; MusicBrainz and Apple paced below it (kit's
 // throttle, one turn at a time for all workers), so only misses wait; the Apple token kept in the cache dir (its
 // page and bundle are not cached: a cached bundle would hand out an expired token forever). Offline, every miss is
@@ -312,15 +333,9 @@ func newPipeline(cacheDir string, workers int, offline bool, ep Endpoints, lastf
 		}
 		return &http.Client{Timeout: time.Minute, Transport: &httpcache.Transport{Dir: cache.Dir, Next: next, Redact: redact}}
 	}
-	tokenPath := filepath.Join(cacheDir, "apple-token.json")
-	tokens := &applemusic.Source{BaseURL: ep.ApplePlayer, HTTP: &http.Client{Timeout: time.Minute, Transport: net},
-		OnNew: func(t applemusic.Token) {
-			if err := appletoken.Save(tokenPath, t); err != nil {
-				log.Warn("apple token not kept", logging.Err(err))
-			}
-		}}
-	if t, ok := appletoken.Load(tokenPath, time.Now()); ok {
-		tokens.Seed(t)
+	var tokens applemusic.TokenSource = offlineToken{}
+	if !offline {
+		tokens = playerToken(filepath.Join(cacheDir, "apple-token.json"), ep, log)
 	}
 	caa := cached(0)
 	caa.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

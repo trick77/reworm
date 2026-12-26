@@ -386,7 +386,20 @@ func TestImport_cardsThenSongs(t *testing.T) {
 	if code, out := run(t, ep, nil, "-env", envFile, "-data", data, "songs"); code != 0 {
 		t.Fatalf("online rerun: exit %d\n%s", code, out)
 	}
-	_, online := readDataset(t, data)
+	onlineBytes, online := readDataset(t, data)
+	// Every answer cached, the kept Apple token expired or gone: offline still reads the answers.
+	if err := os.Remove(filepath.Join(data, "cache", "apple-token.json")); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run(t, ep, nil, "-env", envFile, "-data", data, "-offline", "songs"); code != 0 {
+		t.Fatalf("offline without a token: exit %d\n%s", code, out)
+	}
+	if got, _ := readDataset(t, data); !bytes.Equal(got, onlineBytes) {
+		t.Errorf("offline without a token wrote another dataset:\n%s\nwant\n%s", got, onlineBytes)
+	}
+	if rep, _ := os.ReadFile(filepath.Join(data, "import-report.md")); strings.Contains(string(rep), previousNote) {
+		t.Errorf("offline without a token kept previous entries:\n%s", rep)
+	}
 	if err := os.WriteFile(filepath.Join(data, "cards", "essentials.csv"),
 		[]byte("artist,title,year\nABBA,Dancing Queen,1975\nFresh,Track,2001\n"), 0o600); err != nil {
 		t.Fatal(err)
