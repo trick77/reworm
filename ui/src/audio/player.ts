@@ -176,6 +176,8 @@ export class PreviewPlayer {
       // once per element: a later unlock (every tap may call it) must not start a preloaded element
       if (this.primed.has(el) || !el.paused) continue;
       this.primed.add(el);
+      // the play below is ours, not the outside resuming its pause
+      if (el === this.current()) this.away = false;
       if (this.srcs[i] == null) el.src = silentWav();
       el.muted = true;
       const gen = this.gen;

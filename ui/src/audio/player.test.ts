@@ -182,6 +182,17 @@ describe("PreviewPlayer, webaudio engine", () => {
     expect(p.state().playing).toBe(false);
   });
 
+  it("does not take the unlock's own muted play for the outside's resume", async () => {
+    const { p, audios } = setup();
+    p.play(A); // autoplay allowed: never unlocked
+    audios[0].pause();
+    await vi.advanceTimersByTimeAsync(0);
+    p.unlock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.state().playing).toBe(false);
+    expect(audios[0].paused).toBe(true);
+  });
+
   it("does nothing on resume before any clip", () => {
     const { p, audios } = setup();
     p.resume();
