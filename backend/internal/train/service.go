@@ -360,6 +360,8 @@ type getResponse struct {
 	Total int       `json:"total"`
 	Card  *cardJSON `json:"card"`
 	Stats statsJSON `json:"stats"`
+	// Settings are the session's own: the next round starts with them.
+	Settings Config `json:"settings"`
 }
 
 func (s *Service) handleGet(w http.ResponseWriter, r *http.Request, id account.Identity) {
@@ -379,7 +381,7 @@ func (s *Service) handleGet(w http.ResponseWriter, r *http.Request, id account.I
 	ss := st.s
 	httpx.WriteJSON(w, http.StatusOK, getResponse{ID: st.id, Index: ss.Index, Total: len(ss.Queue), Card: c,
 		Stats: statsJSON{Correct: ss.correct(), Answered: len(ss.Answers), Streak: ss.Streak,
-			Learning: ss.learning()}})
+			Learning: ss.learning()}, Settings: ss.Config})
 }
 
 type answerRequest struct {

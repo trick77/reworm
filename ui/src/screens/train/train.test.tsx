@@ -260,6 +260,203 @@ describe("training", () => {
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
   });
 
+  it("brings the year card back when an answer did not get through", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining({
+      ...defaultTraining(allYears()),
+      length: 3,
+    });
+    const real = api.trainAnswer;
+    let down = true;
+    api.trainAnswer = (...a) =>
+      down ? Promise.reject(new ApiError(0, "network", "offline")) : real(...a);
+    renderApp(`/train/${id}`, api);
+    fireEvent.click(await screen.findByRole("button", { name: /Earlier/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(screen.getByRole("button", { name: /Earlier/ })).toBeEnabled();
+    expect(screen.getByTestId("yearcard")).not.toHaveClass("flying");
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: /Earlier/ }));
+    expect(await screen.findByText(/First released/)).toBeInTheDocument();
+  });
+
+  it("goes on at the server's card when only the reply to an answer got lost", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining({
+      ...defaultTraining(allYears()),
+      length: 3,
+    });
+    const real = api.trainAnswer;
+    let lost = true;
+    api.trainAnswer = async (...a) => {
+      const res = await real(...a);
+      if (!lost) return res;
+      lost = false;
+      throw new ApiError(0, "network", "offline");
+    };
+    renderApp(`/train/${id}`, api);
+    const right = world.sessions.get(id)!.queue[0];
+    const name =
+      right.song.year < right.card.proposedYear! ? /Earlier/ : /Later/;
+    fireEvent.click(await screen.findByRole("button", { name }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    // answered again: 409 wrong_card, the session is read anew
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(await screen.findByLabelText("Song 2 of 3")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        String(world.sessions.get(id)!.queue[1].card.proposedYear),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves Enter to a focused button, and a held Enter answers nothing", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining(pin(3));
+    renderApp(`/train/${id}`, api);
+    const dial = await screen.findByLabelText("Your year");
+    const end = screen.getByRole("button", { name: "End session" });
+    // true: not prevented, so the browser presses the button
+    expect(fireEvent.keyDown(end, { key: "Enter" })).toBe(true);
+    fireEvent.keyDown(window, { key: "Enter", repeat: true });
+    expect(api.calls).not.toContain("trainAnswer");
+    // the slider has no use for Enter: it locks the year in
+    fireEvent.keyDown(dial, { key: "Enter" });
+    expect(await screen.findByText(/First released/)).toBeInTheDocument();
+    expect(
+      fireEvent.keyDown(screen.getByRole("button", { name: "End session" }), {
+        key: "Enter",
+      }),
+    ).toBe(true);
+    fireEvent.keyDown(window, { key: "Enter", repeat: true });
+    expect(screen.getByText(/First released/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(await screen.findByLabelText("Your year")).toBeInTheDocument();
+  });
+
+  it("stays on the summary when an answer comes back after End session, and counts it", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining(pin(2));
+    const real = api.trainAnswer;
+    let answer = () => {};
+    api.trainAnswer = (...a) =>
+      new Promise((resolve) => {
+        answer = () => void real(...a).then(resolve);
+      });
+    renderApp(`/train/${id}`, api);
+    fireEvent.click(await screen.findByRole("button", { name: /Lock it in/ }));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(await screen.findByText("0 of 0 right")).toBeInTheDocument();
+    await act(async () => answer());
+    expect(await screen.findByText(/of 1 right/)).toBeInTheDocument();
+    expect(screen.getByText("Session complete")).toBeInTheDocument();
+  });
+
+  it("plays another round with the settings just played, not the saved ones", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const played = {
+      ...pin(1),
+      difficulty: "hard" as const,
+      deck: allYears({ from: 1970, to: 1979 }),
+    };
+    const { id } = await api.startTraining(played);
+    const song = world.sessions.get(id)!.queue[0].song;
+    renderApp(`/train/${id}`, api);
+    fireEvent.change(await screen.findByLabelText("Your year"), {
+      target: { value: String(song.year) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Lock it in/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /See results/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Another round" }),
+    );
+    await waitFor(() => expect(world.sessions.size).toBe(2));
+    expect([...world.sessions.values()][1].settings).toEqual(played);
+    // a one-off stays one
+    expect(localStorage.getItem("reworm.train")).toBeNull();
+  });
+
+  it("drills with the session's mode; the round after a drill is the deck's again", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining(pin(1));
+    const song = world.sessions.get(id)!.queue[0].song;
+    renderApp(`/train/${id}`, api);
+    fireEvent.change(await screen.findByLabelText("Your year"), {
+      target: { value: String(song.year + 9) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Lock it in/ }));
+    expect(await screen.findByText("Off by 9 years")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Drill misses (1)" }),
+    );
+    await waitFor(() => expect(world.sessions.size).toBe(2));
+    const drill = [...world.sessions.values()][1];
+    expect(drill.settings).toMatchObject({ mode: "pin", songIds: [song.id] });
+    fireEvent.change(await screen.findByLabelText("Your year"), {
+      target: { value: String(song.year) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Lock it in/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /See results/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Another round" }),
+    );
+    await waitFor(() => expect(world.sessions.size).toBe(3));
+    const next = [...world.sessions.values()][2].settings;
+    expect(next).toMatchObject({ mode: "pin", length: 10 });
+    expect(next.songIds).toBeUndefined();
+  });
+
+  it("says why a round could not start from the summary", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const { id } = await api.startTraining(pin(1));
+    renderApp(`/train/${id}`, api);
+    api.startTraining = () =>
+      Promise.reject(new ApiError(503, "previews_unavailable", "no clips now"));
+    fireEvent.click(await screen.findByRole("button", { name: "End session" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Another round" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("no clips now");
+  });
+
+  it("starts nothing from Home before the decks are known, and says when they fail", async () => {
+    const world = new FakeWorld();
+    const api = world.device("p-jan");
+    const real = api.decks;
+    let fail = () => {};
+    let down = true;
+    api.decks = () =>
+      down
+        ? new Promise((_, reject) => {
+            fail = () => reject(new ApiError(503, "down", "decks down"));
+          })
+        : real();
+    const r = renderApp("/", api);
+    const start = await screen.findByRole("button", { name: "Start training" });
+    expect(start).toBeDisabled();
+    expect(screen.queryByText("All songs")).toBeNull();
+    await act(async () => fail());
+    expect(await screen.findByRole("alert")).toHaveTextContent("decks down");
+    expect(start).toBeDisabled();
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Essentials")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start training" }));
+    await waitFor(() => expect(r.path()).toMatch(/^\/train\/t-/));
+    expect(
+      JSON.parse(localStorage.getItem("reworm.train")!).deck.sets,
+    ).toHaveLength(1);
+  });
+
   it("shows progress, streak and decades on top of the Train tab; a decade, the weakest and all are one-offs", async () => {
     const world = new FakeWorld();
     const start = async (name: string, from: number, to: number) => {

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { cx } from "../lib/cx";
-import { useKeydown } from "../lib/useKeydown";
+import { CONTROLS, focusIn, useKeydown } from "../lib/useKeydown";
 import { AnswerPad, type Choice } from "./AnswerPad";
 
 // A swipe past SWIPE px answers; the card flies off for FLY ms before onAnswer fires (the mock's flashCard).
@@ -21,15 +21,9 @@ const TINT: Record<Choice, string> = {
 
 type Drag = { dx: number; dy: number };
 
-// Keys on a focused control belong to it (Space presses a button, arrows move through a radio group or a
-// slider); the card's own answer buttons ([data-answer]) are the exception.
-const INTERACTIVE = "button, a[href], input";
-
-function ownsKeys(t: EventTarget | null): boolean {
-  if (!(t instanceof Element)) return false;
-  if (t.closest("[data-answer]")) return false;
-  return t.closest(INTERACTIVE) != null;
-}
+// The card's own answer buttons leave their keys to the card.
+const ownsKeys = (t: EventTarget | null) =>
+  focusIn(t, CONTROLS) && !focusIn(t, "[data-answer]");
 
 // YearCard is the big proposed year. With onAnswer it is the answer: swipe left (earlier), up (spot on) or
 // right (later), the button row, and keys ← space/↑ → when `keyboard` is on (one card per screen).

@@ -413,8 +413,12 @@ func TestSession_sourceDownIs503(t *testing.T) {
 func TestSession_drillSongIDs(t *testing.T) {
 	e := newEnv(t, &preview.Fake{}, 6)
 	cr := decodeBody[createResponse](t, e.do(http.MethodPost, "/api/train/sessions",
-		Config{SongIDs: []string{"s4", "s1", "s4", "gone"}}))
+		Config{SongIDs: []string{"s4", "s1", "s4", "gone"}, Difficulty: "hard"}))
 	g := decodeBody[getResponse](t, e.do(http.MethodGet, "/api/train/sessions/"+cr.ID, nil))
+	// what the next round starts with: the settings as given, defaults filled in
+	if s := g.Settings; s.Difficulty != "hard" || s.Mode != ModeYears || s.Length != 4 || len(s.SongIDs) != 4 {
+		t.Errorf("settings = %+v", s)
+	}
 	if g.Total != 2 {
 		t.Fatalf("drill total = %d, want the 2 known distinct songs", g.Total)
 	}

@@ -23,14 +23,8 @@ import { Vinyl } from "../../components/Vinyl";
 import { ClipTime, Waveform } from "../../components/Waveform";
 import { YearCard } from "../../components/YearCard";
 import { cx } from "../../lib/cx";
-import {
-  allYears,
-  defaultTraining,
-  loadSettings,
-  YEAR_MAX,
-  YEAR_MIN,
-} from "../../lib/prefs";
-import { useKeydown } from "../../lib/useKeydown";
+import { defaultTraining, YEAR_MAX, YEAR_MIN } from "../../lib/prefs";
+import { focusIn, PRESSABLE, useKeydown } from "../../lib/useKeydown";
 import {
   accColor,
   GetProfile,
@@ -131,10 +125,15 @@ function Listen() {
   );
 }
 
+// entered: a fresh Enter that no focused button takes. A held one would lock a year in, skip the reveal and lock
+// the next card's.
+const entered = (e: KeyboardEvent) =>
+  e.key === "Enter" && !e.repeat && !focusIn(e.target, PRESSABLE);
+
 function PinDial({ onPin }: { onPin: (year: number) => void }) {
   const [year, setYear] = useState(1990);
   useKeydown((e) => {
-    if (e.key !== "Enter") return;
+    if (!entered(e)) return;
     e.preventDefault();
     onPin(year);
   });
@@ -278,7 +277,16 @@ function Reveal({ a, streak }: { a: Answered; streak: number }) {
 const nextAward = (a: Award) =>
   AWARD_TIERS[Math.min(AWARD_TIERS.length - 1, AWARD_TIERS.indexOf(a) + 1)];
 
-function Summary({ id, t0 }: { id: string; t0: number }) {
+// Summary's next rounds start with the settings of the session just played, and never as the saved defaults.
+function Summary({
+  id,
+  t0,
+  settings,
+}: {
+  id: string;
+  t0: number;
+  settings: TrainSettings;
+}) {
   const api = useApi();
   const [, go] = useLocation();
   const sum = useAsync(`sum:${id}`, () => api.trainSummary(id));
@@ -288,7 +296,14 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
   const s = sum.data;
   const drill = s ? [...new Set(s.misses.map((m) => m.song.id))] : [];
   const mins = Math.max(1, Math.round((now - t0) / 60000));
-  const settings = loadSettings<TrainSettings>("train");
+  // after a drill: the deck again, a drill's length is only its misses
+  const round = settings.songIds
+    ? {
+        ...settings,
+        songIds: undefined,
+        length: defaultTraining(settings.deck).length,
+      }
+    : settings;
   return (
     <AppShell
       footer={
@@ -301,11 +316,7 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
               disabled={again.busy}
               onClick={() =>
                 again.start(
-                  {
-                    ...(settings ?? defaultTraining(allYears())),
-                    songIds: drill,
-                    length: drill.length,
-                  },
+                  { ...settings, songIds: drill, length: drill.length },
                   false,
                 )
               }
@@ -314,8 +325,8 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
             </Button>
           ) : (
             <Button
-              disabled={!settings || again.busy}
-              onClick={() => settings && again.start(settings)}
+              disabled={again.busy}
+              onClick={() => again.start(round, false)}
             >
               Another round
             </Button>
@@ -329,6 +340,7 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
         <div className="t">Session complete</div>
         <IconButton icon="x" label="Close" onClick={() => go("/")} />
       </div>
+      {again.error && <Problem error={again.error} />}
       {sum.error && <Problem error={sum.error} retry={sum.reload} />}
       {!s && !sum.error && <Loading />}
       {s && (
@@ -446,6 +458,28 @@ function Summary({ id, t0 }: { id: string; t0: number }) {
 type View = "play" | "reveal" | "summary";
 
 export function Training({ id }: { id: string }) {
+  const [t0] = useState(() => Date.now());
+  // reads: a session that went on without this page (an answer saved, its reply lost) is read anew, as on a reload
+  const [reads, setReads] = useState(0);
+  return (
+    <Session
+      key={reads}
+      id={id}
+      t0={t0}
+      onStale={() => setReads((n) => n + 1)}
+    />
+  );
+}
+
+function Session({
+  id,
+  t0,
+  onStale,
+}: {
+  id: string;
+  t0: number;
+  onStale: () => void;
+}) {
   const api = useApi();
   const ses = useAsync(`ses:${id}`, () => api.trainSession(id));
   const [card, setCard] = useState<TCard | null>(null);
@@ -460,8 +494,11 @@ export function Training({ id }: { id: string }) {
   const streak = ownStreak ?? ses.data?.stats.streak ?? 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [t0] = useState(() => Date.now());
+  // attempt: answers that failed; a flown year card stays gone, so each brings a new one
+  const [attempt, setAttempt] = useState(0);
   const started = useRef<string | null>(null);
+  // ended: End session was tapped; a request still out must not pull the player out of the summary
+  const ended = useRef(false);
 
   // the session as loaded: resume at its card (or straight to the summary when it's done)
   const cur = card ?? ses.data?.card ?? null;
@@ -507,11 +544,14 @@ export function Training({ id }: { id: string }) {
           } else if (res.correct && cur.retry)
             setLearning((n) => Math.max(0, n - 1));
           if (res.next) player().prefetch(res.next.clip.previewUrl);
-          setView("reveal");
+          if (!ended.current) setView("reveal");
         },
         (e: unknown) => {
+          const err = toApiError(e);
+          if (err.status === 409 && !ended.current) return onStale();
           setBusy(false);
-          setError(toApiError(e));
+          setError(err);
+          setAttempt((n) => n + 1);
         },
       );
   };
@@ -526,6 +566,7 @@ export function Training({ id }: { id: string }) {
       setError(null);
       api.trainSession(id).then(
         (s) => {
+          if (ended.current) return;
           if (s.card) {
             setCard(s.card);
             setView("play");
@@ -536,7 +577,7 @@ export function Training({ id }: { id: string }) {
     } else setView("summary");
   };
   useKeydown((e) => {
-    if (e.key !== "Enter" || shown !== "reveal") return;
+    if (!entered(e) || shown !== "reveal") return;
     e.preventDefault();
     next();
   });
@@ -574,7 +615,16 @@ export function Training({ id }: { id: string }) {
         <Loading />
       </AppShell>
     );
-  if (shown === "summary") return <Summary id={id} t0={t0} />;
+  // keyed by the answers: one that lands after End session is counted
+  if (shown === "summary")
+    return (
+      <Summary
+        key={marks.length}
+        id={id}
+        t0={t0}
+        settings={ses.data.settings}
+      />
+    );
 
   const head = (
     <>
@@ -582,7 +632,10 @@ export function Training({ id }: { id: string }) {
         <IconButton
           icon="x"
           label="End session"
-          onClick={() => setView("summary")}
+          onClick={() => {
+            ended.current = true;
+            setView("summary");
+          }}
         />
         <Progress
           marks={[...Array(ses.data.index).fill(null), ...marks]}
@@ -636,7 +689,7 @@ export function Training({ id }: { id: string }) {
         <div className="col">
           {cur && cur.proposedYear != null ? (
             <YearCard
-              key={cur.id}
+              key={`${cur.id}:${attempt}`}
               year={cur.proposedYear}
               question={
                 cur.retry ? "Second try · new year — Released …" : "Released …"
