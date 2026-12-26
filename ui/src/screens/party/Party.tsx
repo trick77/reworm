@@ -2,7 +2,7 @@
 // device). Home's Game night card leads here.
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { ApiError, type Api } from "../../api/client";
+import { ApiError, backoff, transient, type Api } from "../../api/client";
 import { appUrl, BASE } from "../../base";
 import { toApiError, useApi, useAsync } from "../../api/context";
 import type {
@@ -140,7 +140,40 @@ const options = <T extends string>(labels: Record<T, string>) =>
     label: labels[value],
   }));
 
-function Lobby({ state, host }: { state: RoomState; host: boolean }) {
+// Hosting: whether this browser hosts the room. "asking": the first ask is out; "retrying": it failed.
+type Hosting = "host" | "guest" | "asking" | "retrying";
+
+// useHosting is the server's word on who hosts (its host cookie), never this device's storage. A transient failure
+// is asked again with the backoff: one lost request must not take the host's controls until a reload.
+function useHosting(code: string): Hosting {
+  const api = useApi();
+  const [is, setIs] = useState<{ code: string; hosting: Hosting } | null>(null);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    const ask = () =>
+      api.roomHost(code).then(
+        (host) => live && setIs({ code, hosting: host ? "host" : "guest" }),
+        (e: unknown) => {
+          if (!live) return;
+          if (!transient(toApiError(e)))
+            return setIs({ code, hosting: "guest" });
+          setIs({ code, hosting: "retrying" });
+          timer = setTimeout(() => void ask(), backoff(attempt++));
+        },
+      );
+    void ask();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [api, code]);
+  return is?.code === code ? is.hosting : "asking";
+}
+
+function Lobby({ state, hosting }: { state: RoomState; hosting: Hosting }) {
+  const host = hosting === "host";
   const api = useApi();
   const decks = useAsync(host ? "decks" : null, () => api.decks());
   const [error, setError] = useState<ApiError | null>(null);
@@ -357,7 +390,9 @@ function Lobby({ state, host }: { state: RoomState; host: boolean }) {
           )}
           {!host && (
             <div className="sub" style={{ marginTop: 12, fontSize: 13 }}>
-              The host's device starts the game.
+              {hosting === "guest"
+                ? "The host's device starts the game."
+                : "Checking who hosts…"}
             </div>
           )}
         </div>
@@ -367,10 +402,8 @@ function Lobby({ state, host }: { state: RoomState; host: boolean }) {
 }
 
 export function Room({ code }: { code: string }) {
-  const api = useApi();
   const { state, error, live } = useRoom(code);
-  // the server's word on who hosts (its host cookie), never this device's storage; a failed ask: not the host
-  const hosts = useAsync(`host:${code}`, () => api.roomHost(code));
+  const hosting = useHosting(code);
   const [, go] = useLocation();
   // a 404 ends the room even when a state was showing
   if (error && (error.status === 404 || !state))
@@ -400,17 +433,16 @@ export function Room({ code }: { code: string }) {
         )}
       </Screen>
     );
-  if (!state || hosts.loading)
+  if (!state || hosting === "asking")
     return (
       <Screen>
         <Loading />
       </Screen>
     );
-  const host = hosts.data === true;
-  if (state.phase === "lobby") return <Lobby state={state} host={host} />;
+  if (state.phase === "lobby") return <Lobby state={state} hosting={hosting} />;
   return (
     <StageScale>
-      <Stage state={state} host={host} live={live} />
+      <Stage state={state} host={hosting === "host"} live={live} />
     </StageScale>
   );
 }

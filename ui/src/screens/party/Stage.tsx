@@ -2,7 +2,8 @@
 // result and the final podium. Phones are the pads (Pad.tsx).
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { useApi } from "../../api/context";
+import type { HostAction } from "../../api/client";
+import { toApiError, useApi } from "../../api/context";
 import type {
   RoomPlayer,
   RoomState,
@@ -31,7 +32,7 @@ import { YearCard } from "../../components/YearCard";
 import { save } from "../../lib/prefs";
 import { useKeydown } from "../../lib/useKeydown";
 import { useStartedRoom } from "./started";
-import { Brand } from "../common";
+import { Brand, ErrorLine } from "../common";
 
 // The windows (buzzer rules): 15 s to answer, 10 s to say it after a buzz, 20 s to judge. The
 // rings count to the server's deadlines; these are only their full length.
@@ -109,18 +110,42 @@ function useStageAudio(s: RoomState) {
   useEffect(() => () => void player().fadeOut(), []);
 }
 
+// Act runs a host action; busy while one is out.
+type Act = { run: (a: HostAction) => void; busy: boolean };
+
+// useHostActions runs the host's actions and keeps why the last one failed, for as long as the room stands where
+// it was tapped: once it moved on (wrong_phase says it had already), the failure is no news.
+function useHostActions(s: RoomState): Act & { error: string | null } {
+  const api = useApi();
+  const at = `${s.phase}:${s.round ? roundKey(s.round) : ""}`;
+  const [out, setOut] = useState<{ at: string; error?: string } | null>(null);
+  const mine = out?.at === at ? out : null;
+  const run = (a: HostAction) => {
+    setOut({ at });
+    api.host(s.code, a).then(
+      () => setOut(null),
+      (e: unknown) => {
+        const err = toApiError(e);
+        setOut(err.code === "wrong_phase" ? null : { at, error: err.message });
+      },
+    );
+  };
+  return { run, busy: !!mine && !mine.error, error: mine?.error ?? null };
+}
+
 function StageTop({
   s,
   host,
   live,
+  act,
   onEnd,
 }: {
   s: RoomState;
   host: boolean;
   live: boolean;
+  act: Act;
   onEnd: () => void;
 }) {
-  const api = useApi();
   const paused = s.phase === "paused";
   // as Room.Pause: only a running round (or a paused one, to resume)
   const canPause =
@@ -147,9 +172,7 @@ function StageTop({
           <IconButton
             icon={paused ? "play" : "pause"}
             label={paused ? "Resume" : "Pause"}
-            onClick={() =>
-              void api.host(s.code, paused ? "resume" : "pause").catch(() => {})
-            }
+            onClick={() => act.run(paused ? "resume" : "pause")}
           />
         )}
         {/* as Room.Abort: any phase but the lobby; game over has Rematch already */}
@@ -439,8 +462,7 @@ function Winner({ s, res }: { s: RoomState; res: RoundResult }) {
   );
 }
 
-function Over({ s, host }: { s: RoomState; host: boolean }) {
-  const api = useApi();
+function Over({ s, host, act }: { s: RoomState; host: boolean; act: Act }) {
   const [, go] = useLocation();
   const top = [...s.players].sort((a, b) => b.score - a.score)[0];
   return (
@@ -463,9 +485,10 @@ function Over({ s, host }: { s: RoomState; host: boolean }) {
           {host && (
             <Button
               small
+              disabled={act.busy}
               onClick={() => {
                 unlockAudio();
-                void api.host(s.code, "rematch").catch(() => {});
+                act.run("rematch");
               }}
             >
               Rematch
@@ -496,9 +519,14 @@ export function Stage({
   host: boolean;
   live: boolean;
 }) {
-  const api = useApi();
   const { s, left } = useStartedRoom(raw);
   useStageAudio(s);
+  const act = useHostActions(s);
+  const failed = act.error && (
+    <div className="center">
+      <ErrorLine message={act.error} />
+    </div>
+  );
   const [sound, setSound] = useState(audioUnlocked);
   // ending: the host asked to end the game and confirms it here (no browser dialog: it blocks the page)
   const [ending, setEnding] = useState(false);
@@ -518,7 +546,7 @@ export function Stage({
   };
 
   let body;
-  if (s.phase === "over") body = <Over s={s} host={host} />;
+  if (s.phase === "over") body = <Over s={s} host={host} act={act} />;
   else if (!r)
     body = <div className="over center sub">Waiting for the next round…</div>;
   else if (s.phase === "countdown")
@@ -547,21 +575,25 @@ export function Stage({
     <AppShell
       scrollClassName={`playscr fade-in${s.phase === "over" ? " center" : ""}`}
     >
-      <StageTop s={s} host={host} live={live} onEnd={() => setEnding(true)} />
+      <StageTop
+        s={s}
+        host={host}
+        live={live}
+        act={act}
+        onEnd={() => setEnding(true)}
+      />
       {body}
       {host && s.phase === "result" && (
         <div
           className="row"
           style={{ justifyContent: "center", gap: 8, marginTop: 10 }}
         >
-          <Button
-            small
-            onClick={() => void api.host(s.code, "next").catch(() => {})}
-          >
+          <Button small disabled={act.busy} onClick={() => act.run("next")}>
             Next round ›
           </Button>
         </div>
       )}
+      {s.phase !== "paused" && failed}
       {s.phase === "paused" && (
         <div className="overlay">
           <div>
@@ -571,13 +603,7 @@ export function Stage({
             </div>
             {host && (
               <div className="row" style={{ justifyContent: "center", gap: 8 }}>
-                <Button
-                  small
-                  icon="play"
-                  onClick={() =>
-                    void api.host(s.code, "resume").catch(() => {})
-                  }
-                >
+                <Button small icon="play" onClick={() => act.run("resume")}>
                   Resume
                 </Button>
                 <Button small variant="ghost" onClick={() => setEnding(true)}>
@@ -585,6 +611,7 @@ export function Stage({
                 </Button>
               </div>
             )}
+            {failed}
           </div>
         </div>
       )}
