@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/trick77/reworm/internal/deck"
@@ -149,6 +151,66 @@ func TestGuardedPreviews_circuitOpensOnRateLimit(t *testing.T) {
 	if u, err := g.PreviewURL(ctx, deck.Song{ID: "c"}); err != nil || u == "" || src.calls.Load() != 3 {
 		t.Errorf("closed again: %q, %v after %d calls", u, err, src.calls.Load())
 	}
+}
+
+// Lookups already queued for their turn when the 429 comes do not go to Apple any more.
+func TestGuardedPreviews_queuedLookupsStopAtThe429(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		src := &scripted{results: []error{&applemusic.RateLimitedError{RetryAfter: time.Hour}}}
+		g := newGuardedPreviews(src, nil)
+		var wg sync.WaitGroup
+		for i := range 4 {
+			wg.Go(func() {
+				if _, err := g.PreviewURL(t.Context(), deck.Song{ID: fmt.Sprint(i)}); !errors.Is(err, errPreviewsUnavailable) {
+					t.Errorf("lookup %d: %v", i, err)
+				}
+			})
+		}
+		wg.Wait()
+		if n := src.calls.Load(); n != 1 {
+			t.Errorf("%d calls to Apple, want 1", n)
+		}
+	})
+}
+
+// slow answers its n-th call after that call's delay.
+type slow struct {
+	calls   atomic.Int32
+	answers []slowAnswer
+}
+
+type slowAnswer struct {
+	after time.Duration
+	err   error
+}
+
+func (s *slow) PreviewURL(context.Context, deck.Song) (string, error) {
+	a := s.answers[s.calls.Add(1)-1]
+	time.Sleep(a.after)
+	return "", a.err
+}
+
+// A lookup in flight may still meet a 429 of its own: one without Retry-After never shortens the block.
+func TestGuardedPreviews_late429KeepsTheLongerBlock(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		src := &slow{answers: []slowAnswer{
+			{time.Second, &applemusic.RateLimitedError{RetryAfter: 3 * time.Hour}},
+			{2 * time.Second, &applemusic.RateLimitedError{}},
+		}}
+		g := newGuardedPreviews(src, nil)
+		var wg sync.WaitGroup
+		for i := range 2 {
+			wg.Go(func() { _, _ = g.PreviewURL(t.Context(), deck.Song{ID: fmt.Sprint(i)}) })
+		}
+		wg.Wait()
+		if n := src.calls.Load(); n != 2 {
+			t.Fatalf("%d lookups reached Apple, want 2", n)
+		}
+		time.Sleep(openFor + time.Second)
+		if _, err := g.PreviewURL(t.Context(), deck.Song{ID: "c"}); !errors.Is(err, errPreviewsUnavailable) {
+			t.Errorf("after openFor: %v, want the 3 h block to hold", err)
+		}
+	})
 }
 
 func TestGuardedPreviews_remembersSongsWithoutPreview(t *testing.T) {

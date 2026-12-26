@@ -113,20 +113,30 @@ func newGuardedPreviews(src preview.Source, now func() time.Time) *guardedPrevie
 		none: map[string]time.Time{}}
 }
 
-func (g *guardedPreviews) PreviewURL(ctx context.Context, s deck.Song) (string, error) {
+// refuse is why a lookup of songID must not go to Apple now, nil when it may.
+func (g *guardedPreviews) refuse(songID string) error {
 	now := g.now()
 	g.mu.Lock()
-	until, none := g.none[s.ID]
-	open := now.Before(g.openUntil)
-	g.mu.Unlock()
-	switch {
-	case none && now.Before(until):
-		return "", preview.ErrNone
-	case open:
-		return "", errPreviewsUnavailable
+	defer g.mu.Unlock()
+	if until, none := g.none[songID]; none && now.Before(until) {
+		return preview.ErrNone
+	}
+	if now.Before(g.openUntil) {
+		return errPreviewsUnavailable
+	}
+	return nil
+}
+
+func (g *guardedPreviews) PreviewURL(ctx context.Context, s deck.Song) (string, error) {
+	if err := g.refuse(s.ID); err != nil {
+		return "", err
 	}
 	if err := g.throttle.Wait(ctx, "apple"); err != nil {
 		return "", fmt.Errorf("%w: %w", errPreviewsUnavailable, err)
+	}
+	// again: the lookup that had its turn before this one may have met the 429
+	if err := g.refuse(s.ID); err != nil {
+		return "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, lookupDeadline)
 	defer cancel()
@@ -146,7 +156,10 @@ func (g *guardedPreviews) PreviewURL(ctx context.Context, s deck.Song) (string, 
 			wait = rl.RetryAfter
 		}
 		g.mu.Lock()
-		g.openUntil = g.now().Add(wait)
+		// only ever later: a second 429 already in flight may carry no Retry-After
+		if until := g.now().Add(wait); until.After(g.openUntil) {
+			g.openUntil = until
+		}
 		g.mu.Unlock()
 		slog.Warn("apple music rate limited the previews; no lookups until it is over", "wait", wait)
 		return "", fmt.Errorf("%w: %w", errPreviewsUnavailable, err)
