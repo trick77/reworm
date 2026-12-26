@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/trick77/ship/kit/auth"
 	"github.com/trick77/ship/kit/httpx"
+	"github.com/trick77/ship/kit/logging"
 	"github.com/trick77/ship/kit/secret"
 
 	"github.com/trick77/reworm/internal/api"
@@ -51,7 +53,12 @@ func meOf(id Identity) meJSON {
 	}
 }
 
-func (s *Service) handleMe(w http.ResponseWriter, _ *http.Request, id Identity) {
+// handleMe also renews the device cookie (the UI asks on every start): a profile's only device, used daily, would
+// otherwise be signed out after DeviceTTL with no way back.
+func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, id Identity) {
+	if err := s.sessions.Issue(w, auth.Claims{Subject: id.DeviceID}); err != nil {
+		slog.WarnContext(r.Context(), "device cookie not renewed", logging.Err(err))
+	}
 	httpx.WriteJSON(w, http.StatusOK, meOf(id))
 }
 

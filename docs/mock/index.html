@@ -1081,7 +1081,7 @@ function scrMe(){
    <div class="label">Your devices</div>
    <div class="card" style="padding:4px 16px">${DEVICES.map(([d,m,t],i)=>`<div class="set-row"><div><div>${d}</div><div class="m">${m} · ${t}</div></div>${i===0?`<span class="sub" style="font-size:12px">this one</span>`:`<span style="color:var(--rose);font-size:13px">Remove</span>`}</div>`).join("")}</div>
    ${S.pair?pairPanel():`<button class="btn small" style="margin-top:12px;background:var(--sky);color:#13110f" data-act="pairdev">${ICON.qr} Add a device</button>`}
-   <div class="sub" style="font-size:12px;margin-top:10px">No passwords: each device keeps a login cookie for a year. Remove a lost phone here.</div>
+   <div class="sub" style="font-size:12px;margin-top:10px">No passwords: a device stays signed in until it goes unused for a year. Remove a lost phone here.</div>
    <button class="btn ghost small" style="margin-top:18px" data-go="newProfile">Use another profile on this device</button>
    </div></div>
    <div style="height:10px"></div>

@@ -34,7 +34,7 @@ var Avatars = []string{"vinyl", "cassette", "boombox", "mic", "worm", "disco", "
 // MaxName is the longest name, in characters.
 const MaxName = 24
 
-// DeviceTTL is how long a device stays paired without pairing again.
+// DeviceTTL is how long a device stays paired without opening the app (GET /api/me renews it).
 const DeviceTTL = 365 * 24 * time.Hour
 
 // MaxCreatesPerHour bounds the profiles made on the whole server, per hour (burst the same).
@@ -118,8 +118,7 @@ func New(o Options) (*Service, error) {
 	lim := ratelimit.New(ratelimit.Options{Rate: 10.0 / 60, Burst: 10, Now: o.Now})
 	// New profiles: a party behind one router (up to 8 players) makes theirs at once; past that, ten an hour.
 	creates := ratelimit.New(ratelimit.Options{Rate: 10.0 / 3600, Burst: 10, Now: o.Now})
-	// Server-wide: 30, then 30 an hour, plenty for a game night or three; with one room per host, keys rotated by
-	// the thousand still cannot hold MaxRooms (rooms expire after 2 h).
+	// Server-wide: 30, then 30 an hour, plenty for a game night or three, however many keys a caller rotates.
 	all := ratelimit.New(ratelimit.Options{Rate: float64(MaxCreatesPerHour) / 3600, Burst: MaxCreatesPerHour, Now: o.Now})
 	return &Service{db: o.DB, sessions: s, publicURL: o.PublicURL, now: o.Now, limit: lim.Middleware(o.ClientKey),
 		creates: creates, allCreates: all, clientKey: o.ClientKey}, nil

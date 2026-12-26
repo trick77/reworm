@@ -193,8 +193,8 @@ export function MePage() {
           )}
           <ErrorLine message={error?.message} />
           <div className="sub" style={{ fontSize: 12, marginTop: 10 }}>
-            No passwords: each device keeps a login cookie for a year. Remove a
-            lost phone here.
+            No passwords: a device stays signed in until it goes unused for a
+            year. Remove a lost phone here.
           </div>
           <Button
             small

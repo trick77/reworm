@@ -666,6 +666,24 @@ func TestIdentify_lastSeenThrottled(t *testing.T) {
 	}
 }
 
+// The UI asks /api/me on every start, which renews the device cookie: a device in use never signs itself out.
+func TestMe_renewsTheDeviceCookie(t *testing.T) {
+	e := newEnv(t)
+	b := e.browser("Mac")
+	if rec := b.do(http.MethodGet, "/api/me", nil); len(rec.Result().Cookies()) != 0 {
+		t.Errorf("an unpaired browser got cookies: %v", rec.Result().Cookies())
+	}
+	me := e.setup(b)
+	asked := time.Now().Truncate(time.Second)
+	cs := b.do(http.MethodGet, "/api/me", nil).Result().Cookies()
+	if len(cs) != 1 || cs[0].Name != "reworm_device" || cs[0].Expires.Before(asked.Add(DeviceTTL)) {
+		t.Fatalf("cookies = %v, want the device cookie for %v", cs, DeviceTTL)
+	}
+	if again := decode[meJSON](t, b.do(http.MethodGet, "/api/me", nil)); again != me {
+		t.Errorf("on the renewed cookie: %+v, want %+v", again, me)
+	}
+}
+
 func TestIdentify_dbError(t *testing.T) {
 	e := newEnv(t)
 	b := e.browser("Mac")
