@@ -13,7 +13,8 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
 `Retry-After`).
 
 ## Profiles, devices, pairing
-- `GET  /api/me` → `{ profile: {id,name,avatar,admin}, device: {id,label} }` | 401 `unauthorized` (not paired)
+- `GET  /api/me` → `{ profile: {id,name,avatar,admin}, device: {id,label} }` | 401 `unauthorized` (not paired). Renews the
+  device cookie (365 days): the UI asks on every start, so only a device unused for a year is signed out.
 - Every paired-only route answers a device without a profile 401 `unauthorized`, or 401 `setup_pending` while no
   profile exists yet (the setup link below is unused; never carries the token).
 - `POST /api/setup` `{token, name, avatar}` → 201 + `/api/me` body. First device of a fresh server: the one-time
@@ -63,7 +64,8 @@ unix milliseconds. Errors: `{ "error": "<code>", "message": "<text>" }` with a p
 - `POST /api/rooms` (anyone, no profile) `{mode: "years"|"buzzer", deck, toWin: 10, clip: {length: 20, start:
   "chorus"|"random"}, difficulty: "easy"|"medium"|"hard"}` → 201 `{code: "K7Q4"}` + host cookie (`reworm_host`,
   12 h, path `/api/rooms`: the host id and the room code). Every field optional (defaults as shown; toWin 1–50, clip
-  length 5–60 s). 400 `invalid_settings`, 503 `too_many_rooms` past 200 open rooms (the only bound on creating).
+  length 5–60 s). 400 `invalid_settings`, 503 `too_many_rooms` past 200 open rooms. Own limit per client
+  address: 30 rooms opened, then 30 an hour (429); refusals do not count.
   One room per host: a browser holding a host cookie keeps its host id, and its new room ends its earlier one,
   whatever its phase (its players get 404). A paired device's room orders the deck by that profile's played
   history (last 90 days at the back) and adds its rounds to it; without a profile no history is read or kept. The
@@ -165,8 +167,8 @@ server; years: other correct answers only; buzzer: all buzzes; < 50 ms shown as 
   (paired device; length 1–50, default 10). Filled to `length` with songs that have a preview; 422
   `deck_empty` only when none has. `songIds` (≤ 50, e.g. a summary's misses) drills those songs instead of the deck;
   length defaults to their count, unknown ids are skipped.
-- `GET  /api/train/sessions/{id}` → `{id, index, total, card, stats}` (resume; `card` null when done; `stats` =
-  `{correct, answered, streak, learning}`; 404 `unknown_session`, also for another profile's)
+- `GET  /api/train/sessions/{id}` → `{id, index, total, card, stats, settings}` (resume; `card` null when done; `stats` =
+  `{correct, answered, streak, learning}`; `settings` = the create body, defaults filled in; 404 `unknown_session`, also for another profile's)
 - Training requests should carry `X-Timezone: <IANA zone>` (e.g. `Europe/Zurich`); the daily streak counts days in
   that zone, remembered on the profile (no or an invalid header: the stored zone, else UTC).
 - Create tries at most 3 × length songs for previews (4 at a time).
