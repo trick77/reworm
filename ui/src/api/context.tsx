@@ -28,11 +28,12 @@ export const toApiError = (e: unknown): ApiError =>
 
 type Loaded<T> = { key: string; tick: number; data?: T; error?: ApiError };
 
-// useAsync loads fn() for `key` (null: nothing to load) and again on reload(). Data belongs to its key:
-// another key shows none until its own is in; a reload keeps the key's data meanwhile (`loading`).
-export function useAsync<T>(key: string | null, fn: () => Promise<T>) {
+// useAsync loads fn() for `key` (null: nothing to load) and again on reload() or a higher `rev`. Data belongs to
+// its key: another key shows none until its own is in; a reload keeps the key's data meanwhile (`loading`).
+export function useAsync<T>(key: string | null, fn: () => Promise<T>, rev = 0) {
   const [state, setState] = useState<Loaded<T> | null>(null);
-  const [tick, setTick] = useState(0);
+  const [reloads, setReloads] = useState(0);
+  const tick = reloads + rev; // both only grow
   const load = useEffectEvent(fn);
   useEffect(() => {
     if (key == null) return;
@@ -51,7 +52,7 @@ export function useAsync<T>(key: string | null, fn: () => Promise<T>) {
     data: mine ? state.data : undefined,
     error: current ? state!.error : undefined,
     loading: key != null && !current,
-    reload: () => setTick((t) => t + 1),
+    reload: () => setReloads((n) => n + 1),
   };
 }
 
