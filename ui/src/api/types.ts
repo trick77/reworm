@@ -142,6 +142,7 @@ export type TrainSession = {
     streak: number;
     learning: number;
   };
+  settings: TrainSettings;
 };
 export type Tier = "easy" | "clear" | "tight" | "exact";
 export type TrainAnswer = {

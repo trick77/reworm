@@ -10,3 +10,12 @@ export function useKeydown(on: (e: KeyboardEvent) => void, enabled = true) {
     return () => window.removeEventListener("keydown", h);
   }, [enabled]);
 }
+
+// Keys on a focused control belong to it: Space and Enter press a button, arrows move through a radio group or a
+// slider.
+export const CONTROLS = "button, a[href], input";
+// Enter only presses these; a slider has no use for it.
+export const PRESSABLE = "button, a[href]";
+
+export const focusIn = (t: EventTarget | null, selector: string) =>
+  t instanceof Element && t.closest(selector) != null;

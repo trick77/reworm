@@ -102,6 +102,9 @@ export function Home() {
   const decks = useAsync(me ? "decks" : null, () => api.decks());
   const training = useStartTraining();
   const today = lastTraining(decks.data);
+  // known: without saved settings the deck is the first card set, once the decks are in. Started before that,
+  // training would take all songs and save them as this device's deck.
+  const known = !!decks.data || !!loadSettings<TrainSettings>("train");
 
   return (
     <Screen tab="home">
@@ -148,7 +151,11 @@ export function Home() {
                   Solo training
                 </div>
                 <div style={{ fontWeight: 650, fontSize: 15, marginTop: 2 }}>
-                  {deckLabel(today.deck, decks.data)}
+                  {known
+                    ? deckLabel(today.deck, decks.data)
+                    : decks.error
+                      ? "Songs not loaded"
+                      : "Loading…"}
                 </div>
                 <div className="sub" style={{ fontSize: 12.5 }}>
                   {today.length} songs · ~{Math.ceil((today.length * 25) / 60)}{" "}
@@ -165,7 +172,7 @@ export function Home() {
                   small
                   variant="sky"
                   icon="play"
-                  disabled={training.busy}
+                  disabled={!known || training.busy}
                   onClick={() => training.start(today)}
                 >
                   Start training
@@ -173,6 +180,9 @@ export function Home() {
               </div>
             </div>
           </Card>
+        )}
+        {!known && decks.error && (
+          <Problem error={decks.error} retry={decks.reload} />
         )}
         {training.error && <Problem error={training.error} />}
         {loading && !me && !unpaired && !meError && (

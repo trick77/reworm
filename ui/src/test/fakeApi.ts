@@ -1138,6 +1138,7 @@ export class FakeApi implements Api {
           learning: ses.queue.slice(ses.index).filter((q) => q.card.retry)
             .length,
         },
+        settings: ses.settings,
       });
     });
   trainAnswer = (
