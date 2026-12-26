@@ -23,7 +23,12 @@ import { Vinyl } from "../../components/Vinyl";
 import { ClipTime, Waveform } from "../../components/Waveform";
 import { YearCard } from "../../components/YearCard";
 import { cx } from "../../lib/cx";
-import { defaultTraining, YEAR_MAX, YEAR_MIN } from "../../lib/prefs";
+import {
+  defaultTraining,
+  loadSettings,
+  YEAR_MAX,
+  YEAR_MIN,
+} from "../../lib/prefs";
 import { focusIn, PRESSABLE, useKeydown } from "../../lib/useKeydown";
 import {
   accColor,
@@ -278,30 +283,35 @@ const nextAward = (a: Award) =>
   AWARD_TIERS[Math.min(AWARD_TIERS.length - 1, AWARD_TIERS.indexOf(a) + 1)];
 
 // Summary's next rounds start with the settings of the session just played, and never as the saved defaults.
+// answers: how many this page gave; one that lands after End session is counted.
 function Summary({
   id,
   t0,
   settings,
+  answers,
 }: {
   id: string;
   t0: number;
   settings: TrainSettings;
+  answers: number;
 }) {
   const api = useApi();
   const [, go] = useLocation();
-  const sum = useAsync(`sum:${id}`, () => api.trainSummary(id));
-  const stats = useAsync("stats", () => api.trainStats());
+  const sum = useAsync(`sum:${id}`, () => api.trainSummary(id), answers);
+  const stats = useAsync("stats", () => api.trainStats(), answers);
   const again = useStartTraining();
   const [now] = useState(() => Date.now());
   const s = sum.data;
   const drill = s ? [...new Set(s.misses.map((m) => m.song.id))] : [];
   const mins = Math.max(1, Math.round((now - t0) / 60000));
-  // after a drill: the deck again, a drill's length is only its misses
+  // after a drill: the deck again, at the player's usual length (a drill's is only its misses)
   const round = settings.songIds
     ? {
         ...settings,
         songIds: undefined,
-        length: defaultTraining(settings.deck).length,
+        length: (
+          loadSettings<TrainSettings>("train") ?? defaultTraining(settings.deck)
+        ).length,
       }
     : settings;
   return (
@@ -615,14 +625,13 @@ function Session({
         <Loading />
       </AppShell>
     );
-  // keyed by the answers: one that lands after End session is counted
   if (shown === "summary")
     return (
       <Summary
-        key={marks.length}
         id={id}
         t0={t0}
         settings={ses.data.settings}
+        answers={marks.length}
       />
     );
 

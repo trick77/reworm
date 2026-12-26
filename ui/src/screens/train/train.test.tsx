@@ -3,7 +3,13 @@ import { ApiError } from "../../api/client";
 import { audio } from "../../test/audio";
 import { FAKE_SONGS, FakeWorld } from "../../test/fakeApi";
 import { renderApp } from "../../test/render";
-import { allYears, defaultTraining, YEAR_MAX, YEAR_MIN } from "../../lib/prefs";
+import {
+  allYears,
+  defaultTraining,
+  save,
+  YEAR_MAX,
+  YEAR_MIN,
+} from "../../lib/prefs";
 
 // pin is a pin-the-year session of `length` songs from all years
 const pin = (length: number) => ({
@@ -352,9 +358,15 @@ describe("training", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Lock it in/ }));
     fireEvent.click(screen.getByRole("button", { name: "End session" }));
     expect(await screen.findByText("0 of 0 right")).toBeInTheDocument();
+    // a round being started stays the only one
+    api.startTraining = () => new Promise(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Another round" }));
     await act(async () => answer());
     expect(await screen.findByText(/of 1 right/)).toBeInTheDocument();
     expect(screen.getByText("Session complete")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Another round|Drill misses/ }),
+    ).toBeDisabled();
   });
 
   it("plays another round with the settings just played, not the saved ones", async () => {
@@ -385,6 +397,7 @@ describe("training", () => {
   it("drills with the session's mode; the round after a drill is the deck's again", async () => {
     const world = new FakeWorld();
     const api = world.device("p-jan");
+    save("train", pin(40));
     const { id } = await api.startTraining(pin(1));
     const song = world.sessions.get(id)!.queue[0].song;
     renderApp(`/train/${id}`, api);
@@ -410,7 +423,7 @@ describe("training", () => {
     );
     await waitFor(() => expect(world.sessions.size).toBe(3));
     const next = [...world.sessions.values()][2].settings;
-    expect(next).toMatchObject({ mode: "pin", length: 10 });
+    expect(next).toMatchObject({ mode: "pin", length: 40 }); // the saved length
     expect(next.songIds).toBeUndefined();
   });
 
