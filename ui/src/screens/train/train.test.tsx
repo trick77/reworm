@@ -605,9 +605,10 @@ describe("training", () => {
   it("starts today's round from home, and takes a code on a device without a profile", async () => {
     const world = new FakeWorld();
     const r = renderApp("/", world.device("p-jan"));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Start training" }),
-    );
+    const start = await screen.findByRole("button", { name: "Start training" });
+    // Disabled until the decks are known: a click before that does nothing.
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
     await waitFor(() => expect(r.path()).toMatch(/^\/train\/t-/));
     const ses = [...world.sessions.values()].at(-1)!;
     r.unmount();
